@@ -34,12 +34,15 @@ gradle.buildFinished {
 // Captureaza erorile compilatorului Kotlin (linii "e: ...") din output-ul
 // Gradle si le republica drept adnotari ::error:: vizibile public.
 gradle.beforeProject {
-    logging.addStandardOutputListener { text ->
-        text.toString().lines().forEach { line ->
+    val emit = { raw: String ->
+        raw.lines().forEach { line ->
             val t = line.trim()
-            if ((t.startsWith("e: ") || t.startsWith("w: ")) && !t.contains("::error::")) {
+            if ((t.startsWith("e: ") || t.contains("error:")) && !t.contains("::error::")) {
                 println("::error::" + t.replace("%", "%25").replace("\r", "%0D"))
             }
         }
     }
+    logging.addStandardOutputListener { text -> emit(text.toString()) }
+    logging.addStandardErrorListener { text -> emit(text.toString()) }
+    logging.addLogEventListener { event -> emit(event.message ?: "") }
 }
