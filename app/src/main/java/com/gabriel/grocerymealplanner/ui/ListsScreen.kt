@@ -756,6 +756,7 @@ private fun AddProductSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditItemDialog(
     item: ShopItem,

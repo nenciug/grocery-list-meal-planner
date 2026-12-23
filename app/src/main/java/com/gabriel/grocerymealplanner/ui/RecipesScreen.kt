@@ -97,6 +97,7 @@ fun allRecipes(state: AppState): List<Recipe> =
 
 // ---------------- Meniuri din ce ai ----------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenusScreen(
     state: AppState,
@@ -272,6 +273,7 @@ fun MenusScreen(
 
 // ---------------- Retete (toate + proprii) ----------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipesScreen(
     state: AppState,
@@ -602,9 +604,10 @@ fun RecipeDetail(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(lang, "Porții:", "Servings:"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(12.dp))
-                QtyStepper(qty = servings.toDouble(), unit = "porții", lang = lang) { newValue ->
-                    servings = newValue.toInt().coerceIn(1, 20)
-                }
+                QtyStepper(
+                    qty = servings.toDouble(), unit = "porții", lang = lang,
+                    onChange = { newValue -> servings = newValue.toInt().coerceIn(1, 20) }
+                )
             }
             Spacer(Modifier.height(14.dp))
 
