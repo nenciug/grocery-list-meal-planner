@@ -44,5 +44,4 @@ gradle.beforeProject {
     }
     logging.addStandardOutputListener { text -> emit(text.toString()) }
     logging.addStandardErrorListener { text -> emit(text.toString()) }
-    logging.addLogEventListener { event -> emit(event.message ?: "") }
 }
