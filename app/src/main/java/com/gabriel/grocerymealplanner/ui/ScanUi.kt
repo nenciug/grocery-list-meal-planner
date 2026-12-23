@@ -683,7 +683,7 @@ private fun BarcodeDialog(
                     Spacer(Modifier.height(6.dp))
                     if (state.activeLists.isEmpty()) {
                         Text(
-                            tr(lang, "Nu ai listă activă — creez una nouă, „Cumpărături”.", "You have no active list — I will create a new one, “Shopping”.")
+                            tr(lang, "Nu ai listă activă — creez una nouă, „Cumpărături”.", "You have no active list — I will create a new one, “Shopping”."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
