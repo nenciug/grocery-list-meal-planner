@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
  * Recunoasterea ML Kit e pe dispozitiv, gratuita si imperfecta: utilizatorul
  * bifeaza, corecteaza cantitatile, sterge greselile si adauga ce lipseste.
  */
-private data class FridgeFridgeProposalRow(
+private data class FridgeProposalRow(
     val name: String,
     val confidence: Float?,
     val sourceLabel: String,

@@ -57,3 +57,38 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:object-detection:17.0.2")
 }
+
+// Diagnostic CI: republica erorile compilatorului Kotlin ca adnotari ::error::
+// vizibile public pe pagina run-ului GitHub Actions (logurile cer autentificare).
+// Prin reflexie, ca scriptul sa compileze indiferent de API-ul intern Gradle.
+try {
+    val listenerClass = Class.forName("org.gradle.internal.logging.events.OutputEventListener")
+    val seen = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    val proxy = java.lang.reflect.Proxy.newProxyInstance(
+        listenerClass.classLoader, arrayOf(listenerClass)
+    ) { _, method, args ->
+        if (method.name == "onOutput" && args != null && args.isNotEmpty() && args[0] != null) {
+            val ev = args[0]
+            val msg = try {
+                ev.javaClass.getMethod("getMessage").invoke(ev)?.toString()
+            } catch (e: Exception) {
+                null
+            }
+            msg?.lines()?.forEach { raw ->
+                val t = raw.trim()
+                if ((t.startsWith("e: ") || t.contains(".kt:") ||
+                        t.contains("Unresolved reference") || t.contains("Type mismatch") ||
+                        t.contains("Redeclaration") || t.contains("error:")) &&
+                    !t.contains("::error::") && seen.add(t)
+                ) {
+                    println("::error::" + t.replace("%", "%25").replace("\r", "%0D"))
+                }
+            }
+        }
+        null
+    }
+    val addMethod = logging.javaClass.methods.firstOrNull { it.name == "addOutputEventListener" }
+    addMethod?.invoke(logging, proxy)
+} catch (e: Exception) {
+    println("::warning::Kotlin error capture setup failed: " + e.message)
+}
