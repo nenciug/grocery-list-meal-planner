@@ -96,9 +96,6 @@ private data class DraftItem(
     val lineTotal: Double get() = qty * price
 }
 
-private fun parseDecimal(text: String): Double? =
-    text.trim().replace(',', '.').toDoubleOrNull()
-
 private fun ReceiptItem.toDraft(): DraftItem = DraftItem(
     name = name,
     emoji = emoji,

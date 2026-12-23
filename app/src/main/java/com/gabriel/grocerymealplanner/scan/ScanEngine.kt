@@ -25,7 +25,7 @@ object ScanEngine {
         val image = InputImage.fromFilePath(context, uri)
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            val text = suspendCancellableCoroutine { cont ->
+            val text = suspendCancellableCoroutine<com.google.mlkit.vision.text.Text> { cont ->
                 recognizer.process(image)
                     .addOnSuccessListener { result -> if (cont.isActive) cont.resume(result) }
                     .addOnFailureListener { e -> if (cont.isActive) cont.resumeWithException(e) }
