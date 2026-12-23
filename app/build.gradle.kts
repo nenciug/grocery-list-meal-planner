@@ -1,4 +1,5 @@
 import java.lang.reflect.Proxy as javaProxy
+import java.util.Base64 as javaBase64
 import java.util.Collections as javaCollections
 
 plugins {
@@ -17,7 +18,8 @@ val debugKeystoreFile = layout.buildDirectory.file("debug.keystore").get().asFil
 run {
     val b64 = file("debug.keystore.b64").readText().replace("\\s".toRegex(), "")
     debugKeystoreFile.parentFile.mkdirs()
-    debugKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(b64))
+    // Alias, nu java.util.Base64: in Kotlin DSL extensia "java" umbreşte pachetul.
+    debugKeystoreFile.writeBytes(javaBase64.getDecoder().decode(b64))
 }
 
 android {
