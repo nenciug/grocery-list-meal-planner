@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gabriel.grocerymealplanner.data.BUILTIN_RECIPES
+import com.gabriel.grocerymealplanner.data.BUILTIN_RECIPES_EXTRA
 import com.gabriel.grocerymealplanner.data.RECIPE_TAGS
 import com.gabriel.grocerymealplanner.data.findProduct
 import com.gabriel.grocerymealplanner.data.searchAllProducts
@@ -83,13 +84,16 @@ import com.gabriel.grocerymealplanner.model.newId
 import com.gabriel.grocerymealplanner.model.normalizeName
 import com.gabriel.grocerymealplanner.model.recipeShareText
 import com.gabriel.grocerymealplanner.model.NutritionTotals
+import com.gabriel.grocerymealplanner.model.dayNutrition
+import com.gabriel.grocerymealplanner.model.generateDayMenu
 import com.gabriel.grocerymealplanner.model.recipeNutrition
 import com.gabriel.grocerymealplanner.model.recipeStatus
 import com.gabriel.grocerymealplanner.model.unitLabel
 
 const val FREE_MAX_OWN_RECIPES = 10
 
-fun allRecipes(state: AppState): List<Recipe> = state.ownRecipes + BUILTIN_RECIPES
+fun allRecipes(state: AppState): List<Recipe> =
+    state.ownRecipes + BUILTIN_RECIPES + BUILTIN_RECIPES_EXTRA
 
 // ---------------- Meniuri din ce ai ----------------
 
@@ -103,6 +107,8 @@ fun MenusScreen(
     var selected by remember { mutableStateOf<Recipe?>(null) }
     var tagFilter by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var nutritionFilter by remember { mutableStateOf(NutritionFilter()) }
+    var generatedToday by remember { mutableStateOf<List<Recipe>?>(null) }
 
     val current = selected?.let { sel -> allRecipes(state).firstOrNull { it.id == sel.id } }
     if (current != null) {
@@ -115,6 +121,11 @@ fun MenusScreen(
 
     val recipes = allRecipes(state)
         .filter { tagFilter == null || it.tags.contains(tagFilter) }
+        .filter {
+            !nutritionFilter.isActive || nutritionFilter.matches(
+                recipeNutrition(it, it.servings, state.userProducts).perServing(it.servings)
+            )
+        }
         .filter {
             query.isBlank() ||
                 normalizeName(it.name).contains(normalizeName(query)) ||
@@ -159,6 +170,85 @@ fun MenusScreen(
                 )
             }
         }
+        Spacer(Modifier.height(8.dp))
+        NutritionFilterRow(
+            filter = nutritionFilter, lang = lang,
+            onChange = { nutritionFilter = it }
+        )
+        Spacer(Modifier.height(10.dp))
+        TargetsCard(state = state, onUpdate = onUpdate)
+        if (state.settings.targets.isSet) {
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    generatedToday = generateDayMenu(
+                        recipes = allRecipes(state),
+                        fridge = state.fridge,
+                        targets = state.settings.targets,
+                        userProducts = state.userProducts,
+                        meals = 3
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(tr(lang, "🎯 Generează meniul de azi după ținte", "🎯 Generate today's menu by targets"))
+            }
+            generatedToday?.let { today ->
+                Spacer(Modifier.height(8.dp))
+                if (today.isEmpty()) {
+                    Text(
+                        tr(lang, "Nu am găsit rețete potrivite pentru țintele tale.", "I found no suitable recipes for your targets."),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(
+                                tr(lang, "Meniul de azi (estimare)", "Today's menu (estimate)"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            for (recipe in today) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().clickable { selected = recipe }
+                                        .padding(vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        "${recipe.emoji} ${recipeDisplayName(recipe, lang)}",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    val per = recipeNutrition(recipe, recipe.servings, state.userProducts)
+                                        .perServing(recipe.servings)
+                                    Text(
+                                        "${per.kcal.toInt()} kcal · ${formatQty(kotlin.math.round(per.protein * 10) / 10)} g " +
+                                            tr(lang, "proteine", "protein"),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            DayTargetsProgress(
+                                total = dayNutrition(today, state.userProducts),
+                                targets = state.settings.targets,
+                                lang = lang
+                            )
+                            TextButton(onClick = { generatedToday = null }) {
+                                Text(tr(lang, "Ascunde meniul", "Hide menu"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,6 +287,7 @@ fun RecipesScreen(
     var favoritesOnly by remember { mutableStateOf(false) }
     var ownOnly by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var nutritionFilter by remember { mutableStateOf(NutritionFilter()) }
 
     val current = selected?.let { sel -> allRecipes(state).firstOrNull { it.id == sel.id } }
     if (current != null) {
@@ -243,6 +334,11 @@ fun RecipesScreen(
         .filter { !favoritesOnly || state.favorites.contains(it.id) }
         .filter { !ownOnly || it.own }
         .filter {
+            !nutritionFilter.isActive || nutritionFilter.matches(
+                recipeNutrition(it, it.servings, state.userProducts).perServing(it.servings)
+            )
+        }
+        .filter {
             query.isBlank() ||
                 normalizeName(it.name).contains(normalizeName(query)) ||
                 normalizeName(recipeDisplayName(it, lang)).contains(normalizeName(query))
@@ -262,7 +358,7 @@ fun RecipesScreen(
             Spacer(Modifier.height(12.dp))
             Text("📖 ${s.recipes}", style = MaterialTheme.typography.headlineMedium)
             Text(
-                tr(lang, "${BUILTIN_RECIPES.size} rețete incluse + ${state.ownRecipes.size} ale tale. Apasă + ca să adaugi rețeta ta.", "${BUILTIN_RECIPES.size} included recipes + ${state.ownRecipes.size} of yours. Tap + to add your recipe."),
+                tr(lang, "${BUILTIN_RECIPES.size + BUILTIN_RECIPES_EXTRA.size} rețete incluse + ${state.ownRecipes.size} ale tale. Apasă + ca să adaugi rețeta ta sau fotografiază una.", "${BUILTIN_RECIPES.size + BUILTIN_RECIPES_EXTRA.size} included recipes + ${state.ownRecipes.size} of yours. Tap + to add your recipe or photograph one."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(10.dp))
@@ -289,6 +385,25 @@ fun RecipesScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            NutritionFilterRow(
+                filter = nutritionFilter, lang = lang,
+                onChange = { nutritionFilter = it }
+            )
+            Spacer(Modifier.height(8.dp))
+            RecipePhotoButton(
+                state = state,
+                onSaveRecipe = { recipe ->
+                    if (!isPremium && state.ownRecipes.size >= FREE_MAX_OWN_RECIPES) {
+                        onPremiumNeeded()
+                    } else {
+                        onUpdate { st ->
+                            st.copy(ownRecipes = listOf(recipe) + st.ownRecipes)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            )
             Spacer(Modifier.height(10.dp))
             if (recipes.isEmpty()) {
                 EmptyHint("📖", tr(lang, "Nicio rețetă aici încă.", "No recipe here yet."))

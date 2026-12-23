@@ -120,3 +120,79 @@ fun dayNutrition(
     }
     return total
 }
+
+/**
+ * Generare meniu pe o zi dupa tintele utilizatorului (doar cifre, fara sfaturi medicale).
+ * Alege lacom combinatia de retete (o portie din fiecare) care se apropie cel mai mult
+ * de tintele zilei; retetele cu ingrediente deja in frigider au avantaj.
+ * Valorile sunt estimari din nutrientii ingredientelor.
+ */
+fun generateDayMenu(
+    recipes: List<Recipe>,
+    fridge: List<FridgeItem>,
+    targets: NutritionTargets,
+    userProducts: List<UserProduct> = emptyList(),
+    meals: Int = 3,
+    excludeIds: Set<String> = emptySet()
+): List<Recipe> {
+    if (!targets.isSet || recipes.isEmpty()) return emptyList()
+    data class Scored(val recipe: Recipe, val perServing: NutritionTotals, val missing: Int)
+    val pool = recipes
+        .filter { it.id !in excludeIds }
+        .map { r ->
+            Scored(
+                recipe = r,
+                perServing = recipeNutrition(r, r.servings, userProducts).perServing(r.servings),
+                missing = missingCount(r, fridge)
+            )
+        }
+        .filter { it.perServing.kcal > 0 }
+    if (pool.isEmpty()) return emptyList()
+
+    fun distance(total: NutritionTotals): Double {
+        var d = 0.0
+        if (targets.kcal > 0) d += kotlin.math.abs(total.kcal - targets.kcal) / targets.kcal * 3.0
+        if (targets.protein > 0) d += kotlin.math.abs(total.protein - targets.protein) / targets.protein * 2.0
+        if (targets.carbs > 0) d += kotlin.math.abs(total.carbs - targets.carbs) / targets.carbs
+        if (targets.fat > 0) d += kotlin.math.abs(total.fat - targets.fat) / targets.fat
+        if (targets.fiber > 0) d += kotlin.math.abs(total.fiber - targets.fiber) / targets.fiber * 0.5
+        if (targets.sugar > 0 && total.sugar > targets.sugar) {
+            d += (total.sugar - targets.sugar) / targets.sugar
+        }
+        if (targets.salt > 0 && total.salt > targets.salt) {
+            d += (total.salt - targets.salt) / targets.salt
+        }
+        return d
+    }
+
+    val chosen = mutableListOf<Scored>()
+    var total = NutritionTotals()
+    repeat(meals.coerceIn(1, 5)) {
+        var best: Scored? = null
+        var bestScore = Double.MAX_VALUE
+        for (candidate in pool) {
+            if (chosen.any { it.recipe.id == candidate.recipe.id }) continue
+            // Avantaj pentru retetele gatibile din frigider; penalizare mica per lipsa.
+            val score = distance(total + candidate.perServing) + candidate.missing * 0.04
+            if (score < bestScore) {
+                bestScore = score
+                best = candidate
+            }
+        }
+        val pick = best ?: return@repeat
+        chosen.add(pick)
+        total += pick.perServing
+    }
+    return chosen.map { it.recipe }
+}
+
+/** Presetari rapide de tinte (valori de pornire editabile, nu recomandari medicale). */
+fun targetPreset(name: String): NutritionTargets = when (name) {
+    "slabire" -> NutritionTargets(kcal = 1600.0, protein = 110.0, carbs = 150.0, fat = 55.0, fiber = 25.0)
+    "mentinere" -> NutritionTargets(kcal = 2000.0, protein = 100.0, carbs = 250.0, fat = 70.0, fiber = 30.0)
+    "masa" -> NutritionTargets(kcal = 2800.0, protein = 160.0, carbs = 340.0, fat = 90.0, fiber = 35.0)
+    "proteine" -> NutritionTargets(kcal = 2000.0, protein = 150.0, carbs = 180.0, fat = 65.0, fiber = 30.0)
+    "grasimi" -> NutritionTargets(kcal = 1800.0, protein = 110.0, carbs = 240.0, fat = 45.0, fiber = 30.0)
+    "carbo" -> NutritionTargets(kcal = 1800.0, protein = 130.0, carbs = 100.0, fat = 100.0, fiber = 25.0)
+    else -> NutritionTargets()
+}

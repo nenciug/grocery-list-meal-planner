@@ -64,10 +64,21 @@ scanarea bonului / codului de bare / pozei frigiderului / datei de expirare
   implicite pentru buc/pachet/cutie); cardul rețetei arată kcal + proteine/porție
 - Detaliul rețetei: tabel nutrienți (per porție + total) și bară proteine/carbo/grăsimi
 - Rețete proprii: calcul automat din catalog/produse proprii sau câmpuri manuale
-  kcal/proteine per porție; meniu săptămânal: total kcal/proteine pe zi
+  kcal/proteine per porție; meniu săptămânal: total kcal/proteine/carbo/grăsimi pe zi
+- **🎯 Ținte zilnice** setabile (kcal, proteine, carbohidrați, grăsimi, opțional
+  fibre/zahăr/sare) cu presetări rapide (slăbire, menținere, masă musculară, bogat
+  în proteine, sărac în grăsimi/carbo) + valori manuale; **generare meniu de azi**
+  și **săptămână întreagă** după ținte (întâi din frigider, apoi lipsuri pe listă),
+  bare de progres total vs țintă cu diferența rămasă; filtre rapide pe rețete
+  (sub 400/600 kcal, proteine 25/40 g+, grăsimi sub 15 g). Doar cifrele utilizatorului,
+  marcate ca estimări, fără sfaturi medicale.
+- **📷 Rețetă din poză**: fotografiezi o rețetă scrisă (carte/foaie/ecran) → OCR local
+  separă titlu, ingrediente (cantități/unități, potrivite cu catalogul, inclusiv
+  linguri/căni/fracții) și pași → revizuire editabilă → salvare ca rețetă proprie,
+  cu verificare vs frigider și lipsuri pe lista de cumpărături.
 
 ### 🍽️ Meniuri din ce ai
-- **40 de rețete incluse** (românești + internaționale simple), cu ingrediente + cantități,
+- **100 de rețete incluse** (românești + internaționale simple, traduse complet EN), cu ingrediente + cantități,
   timp, porții, pași, dificultate, etichete (rapid / ieftin / vegetarian / fără gluten)
 - Sortate după câte ingrediente ai deja: „✓ Poți găti acum”, „Îți lipsește 1 ingredient” etc.
 - Buton **„Verifică ce am și adaugă lipsurile în listă”** — lipsurile trec automat
@@ -119,8 +130,8 @@ scanarea bonului / codului de bare / pozei frigiderului / datei de expirare
 - **Interfață completă RO + EN** (toate ecranele, dialogurile și scanările),
   comutator de limbă în Setări; la prima pornire limba se detectează din dispozitiv
   (română → RO, altfel EN). Catalogul are nume EN pentru toate cele 813 produse,
-  iar cele 40 de rețete incluse sunt traduse complet EN (titlu/ingrediente/pași,
-  `data/RecipesEn.kt`). Rămân în limba utilizatorului: rețetele/produsele/listele
+  iar cele 100 de rețete incluse sunt traduse complet EN (titlu/ingrediente/pași,
+  `data/RecipesEn.kt` + `data/RecipesExtra.kt`). Rămân în limba utilizatorului: rețetele/produsele/listele
   create de el și numele lunilor din statistici (din datele salvate).
 - **Monede RON/EUR/USD/GBP**: prețurile orientative din catalog (RON) se convertesc
   aproximativ (EUR = RON/5, USD = RON/4,6, GBP = RON/5,9); prețurile scrise de
@@ -164,7 +175,7 @@ lista-cumparaturi-app/
             ├── MainActivity.kt
             ├── model/   Models.kt (date + JSON), Logic.kt (totaluri, potrivire frigider, partajare, statistici),
             │            Nutrition.kt (calcul nutrienți per rețetă/porție/zi)
-            ├── data/    Catalog.kt (813 produse RO+EN + nutriție), Recipes.kt (40 rețete),
+            ├── data/    Catalog.kt (813 produse RO+EN + nutriție), Recipes.kt + RecipesExtra.kt (100 rețete),
             │            RecipesEn.kt (traduceri EN complete), ProductSearch.kt
             │            (căutare unificată produse proprii + catalog), Store.kt (DataStore)
             ├── billing/ Billing.kt (Google Play Billing)
@@ -245,7 +256,8 @@ depinde de nume, capturi, recenzii și promovare.
 > 🧊 Frigider & cămară: notează ce ai acasă, cu alerte de expirare. Produsele bifate
 > la cumpărături intră automat în frigider.
 >
-> 🍽️ Meniuri din ce ai: 40 de rețete incluse, sortate după ingredientele pe care le ai deja.
+> 🍽️ Meniuri din ce ai: 100 de rețete incluse, sortate după ingredientele pe care le ai deja.
+> 🎯 Ținte zilnice kcal/proteine/carbo/grăsimi cu meniu generat după ele.
 > „Poți găti acum” sau „îți lipsește 1 ingredient” — lipsurile trec automat pe lista de cumpărături.
 >
 > 👩‍🍳 Rețetele tale: adaugă rețeta cu poză, verifică dacă ai tot ce îți trebuie,
@@ -274,9 +286,9 @@ depinde de nume, capturi, recenzii și promovare.
 > 🧊 Fridge & pantry: track what you have at home with expiry alerts.
 > Checked-off groceries move into your fridge automatically.
 >
-> 🍽️ Meals from what you have: 40 built-in recipes sorted by the ingredients you
+> 🍽️ Meals from what you have: 100 built-in recipes sorted by the ingredients you
 > already own. "Cook now" or "missing 1 ingredient" — missing items go straight
-> to your shopping list.
+> to your shopping list. 🎯 Daily kcal/protein/carb/fat targets with generated menus.
 >
 > 👩‍🍳 Your own recipes: add a recipe with a photo, check if you have everything,
 > the rest lands on your shopping list.

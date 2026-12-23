@@ -62,6 +62,7 @@ import com.gabriel.grocerymealplanner.model.formatMoney
 import com.gabriel.grocerymealplanner.model.monthlyStats
 import com.gabriel.grocerymealplanner.model.newId
 import com.gabriel.grocerymealplanner.model.dayNutrition
+import com.gabriel.grocerymealplanner.model.generateDayMenu
 import com.gabriel.grocerymealplanner.model.formatQty
 import com.gabriel.grocerymealplanner.model.recipeStatus
 
@@ -304,6 +305,49 @@ private fun WeeklyScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
+        TargetsCard(state = state, onUpdate = onUpdate)
+        if (state.settings.targets.isSet) {
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val used = mutableSetOf<String>()
+                    val newWeekly = mutableMapOf<Int, List<String>>()
+                    for (day in 0..6) {
+                        val dayMenu = generateDayMenu(
+                            recipes = allRecipes(state),
+                            fridge = state.fridge,
+                            targets = state.settings.targets,
+                            userProducts = state.userProducts,
+                            meals = 3,
+                            excludeIds = used
+                        )
+                        newWeekly[day] = dayMenu.map { it.id }
+                        used.addAll(dayMenu.map { it.id })
+                    }
+                    onUpdate { st -> st.copy(weekly = newWeekly) }
+                    generatedMessage = tr(
+                        lang,
+                        "Meniu săptămânal generat după țintele tale (estimări). Îl poți ajusta pe fiecare zi.",
+                        "Weekly menu generated around your targets (estimates). You can adjust it per day."
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(tr(lang, "🎯 Generează săptămâna după ținte", "🎯 Generate the week by targets"))
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    lang,
+                    "Întâi rețete din ce ai în frigider, apoi cu lipsuri pe lista de cumpărături. Valorile sunt estimări.",
+                    "First recipes from what you have in the fridge, then with missing items on the shopping list. Values are estimates."
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(12.dp))
 
         for (day in 0..6) {
             val dayRecipeIds = state.weekly[day] ?: emptyList()
@@ -354,12 +398,24 @@ private fun WeeklyScreen(
                             Text(
                                 "🔥 ${dayTotal.kcal.toInt()} kcal · " +
                                     tr(lang, "proteine", "protein") +
-                                    " ${formatQty(kotlin.math.round(dayTotal.protein * 10) / 10)} g " +
+                                    " ${formatQty(kotlin.math.round(dayTotal.protein * 10) / 10)} g · " +
+                                    tr(lang, "carbo", "carbs") +
+                                    " ${formatQty(kotlin.math.round(dayTotal.carbs * 10) / 10)} g · " +
+                                    tr(lang, "grăsimi", "fat") +
+                                    " ${formatQty(kotlin.math.round(dayTotal.fat * 10) / 10)} g " +
                                     tr(lang, "(estimare, câte o porție din fiecare)", "(estimate, one serving of each)"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            if (state.settings.targets.isSet) {
+                                Spacer(Modifier.height(6.dp))
+                                DayTargetsProgress(
+                                    total = dayTotal,
+                                    targets = state.settings.targets,
+                                    lang = lang
+                                )
+                            }
                         }
                     }
                 }

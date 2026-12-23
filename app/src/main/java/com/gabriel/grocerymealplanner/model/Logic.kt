@@ -217,7 +217,8 @@ fun listShareText(list: ShopList, currency: String, lang: String = "RO"): String
 
 fun recipeShareText(recipe: Recipe, lang: String = "RO"): String {
     val sb = StringBuilder()
-    val en = if (lang == "EN") com.gabriel.grocerymealplanner.data.RECIPES_EN[recipe.id] else null
+    val en = if (lang == "EN") (com.gabriel.grocerymealplanner.data.RECIPES_EN[recipe.id]
+        ?: com.gabriel.grocerymealplanner.data.RECIPES_EN_EXTRA[recipe.id]) else null
     sb.append(recipe.emoji).append(" ").append(en?.name ?: recipe.name).append("\n")
     sb.append("⏱ ").append(recipe.minutes).append(" min · ").append(recipe.servings)
         .append(if (lang == "EN") " servings\n\n" else " porții\n\n")

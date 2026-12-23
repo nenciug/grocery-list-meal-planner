@@ -71,6 +71,16 @@ object ScanEngine {
         return ExpiryParser.parse(lines)
     }
 
+    /** Reteta fotografiata -> titlu/ingrediente/pasi (revizuire obligatorie in UI). */
+    suspend fun scanRecipePhoto(
+        context: Context,
+        uri: Uri,
+        extraProducts: List<CatalogProduct> = emptyList()
+    ): RecipePhotoParser.ParsedRecipe {
+        val lines = scanTextLines(context, uri)
+        return RecipePhotoParser.parse(lines, extraProducts)
+    }
+
     /** Intoarce codul de bare gasit in poza (EAN/UPC/QR etc.) sau null. */
     suspend fun scanBarcode(context: Context, uri: Uri): String? {
         val image = InputImage.fromFilePath(context, uri)

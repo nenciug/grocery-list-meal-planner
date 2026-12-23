@@ -103,13 +103,27 @@ data class UserProduct(
     val fat100: Double? = null
 )
 
+/** Tinte nutritionale zilnice setate de utilizator (0 = nesetat). Doar cifre, fara sfaturi medicale. */
+data class NutritionTargets(
+    val kcal: Double = 0.0,
+    val protein: Double = 0.0,
+    val carbs: Double = 0.0,
+    val fat: Double = 0.0,
+    val fiber: Double = 0.0,
+    val sugar: Double = 0.0,
+    val salt: Double = 0.0
+) {
+    val isSet: Boolean get() = kcal > 0 || protein > 0 || carbs > 0 || fat > 0
+}
+
 data class Settings(
     val currency: String = "RON", // RON, EUR, USD sau GBP
     val dark: Boolean = false,
     val autoFridge: Boolean = true,
     val lang: String = "RO", // RO sau EN (interfata completa)
     val premiumTest: Boolean = false,
-    val imperial: Boolean = false // afisare unitati imperiale (lb/oz/fl oz), stocare metrica
+    val imperial: Boolean = false, // afisare unitati imperiale (lb/oz/fl oz), stocare metrica
+    val targets: NutritionTargets = NutritionTargets()
 )
 
 data class AppState(
@@ -176,6 +190,15 @@ object StateJson {
             put("autoFridge", state.settings.autoFridge); put("lang", state.settings.lang)
             put("premiumTest", state.settings.premiumTest)
             put("imperial", state.settings.imperial)
+            put("targets", JSONObject().apply {
+                put("kcal", state.settings.targets.kcal)
+                put("protein", state.settings.targets.protein)
+                put("carbs", state.settings.targets.carbs)
+                put("fat", state.settings.targets.fat)
+                put("fiber", state.settings.targets.fiber)
+                put("sugar", state.settings.targets.sugar)
+                put("salt", state.settings.targets.salt)
+            })
         })
         root.put("priceMemory", JSONObject().apply {
             state.priceMemory.forEach { (k, v) -> put(k, v) }
@@ -296,13 +319,23 @@ object StateJson {
                 }
             }
             val sObj = root.optJSONObject("settings")
+            val tObj = sObj?.optJSONObject("targets")
             val settings = if (sObj == null) Settings() else Settings(
                 currency = sObj.optString("currency", "RON"),
                 dark = sObj.optBoolean("dark", false),
                 autoFridge = sObj.optBoolean("autoFridge", true),
                 lang = sObj.optString("lang", "RO"),
                 premiumTest = sObj.optBoolean("premiumTest", false),
-                imperial = sObj.optBoolean("imperial", false)
+                imperial = sObj.optBoolean("imperial", false),
+                targets = if (tObj == null) NutritionTargets() else NutritionTargets(
+                    kcal = tObj.optDouble("kcal", 0.0),
+                    protein = tObj.optDouble("protein", 0.0),
+                    carbs = tObj.optDouble("carbs", 0.0),
+                    fat = tObj.optDouble("fat", 0.0),
+                    fiber = tObj.optDouble("fiber", 0.0),
+                    sugar = tObj.optDouble("sugar", 0.0),
+                    salt = tObj.optDouble("salt", 0.0)
+                )
             )
             val prices = mutableMapOf<String, Double>()
             val pObj = root.optJSONObject("priceMemory")
