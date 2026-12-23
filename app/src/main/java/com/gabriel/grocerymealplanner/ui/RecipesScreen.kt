@@ -33,12 +33,14 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +74,7 @@ import com.gabriel.grocerymealplanner.data.BUILTIN_RECIPES_EXTRA
 import com.gabriel.grocerymealplanner.data.RECIPE_TAGS
 import com.gabriel.grocerymealplanner.data.findProduct
 import com.gabriel.grocerymealplanner.data.searchAllProducts
+import com.gabriel.grocerymealplanner.data.toCatalogProduct
 import com.gabriel.grocerymealplanner.data.userProductPhoto
 import com.gabriel.grocerymealplanner.model.AppState
 import com.gabriel.grocerymealplanner.model.Recipe
@@ -89,6 +93,10 @@ import com.gabriel.grocerymealplanner.model.generateDayMenu
 import com.gabriel.grocerymealplanner.model.recipeNutrition
 import com.gabriel.grocerymealplanner.model.recipeStatus
 import com.gabriel.grocerymealplanner.model.unitLabel
+import com.gabriel.grocerymealplanner.scan.ScanEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val FREE_MAX_OWN_RECIPES = 10
 
@@ -1006,6 +1014,68 @@ fun OwnRecipeEditor(
         }
     }
 
+    // Extragere reteta din poza, direct din editor: OCR local -> completeaza
+    // numele, ingredientele si pasii. Poza de ilustratie de mai sus NU extrage
+    // nimic singura; butonul acesta face extragerea, cu eroare vizibila la esec.
+    val scope = rememberCoroutineScope()
+    var extracting by remember { mutableStateOf(false) }
+    var extractError by remember { mutableStateOf<String?>(null) }
+    var extractInfo by remember { mutableStateOf<String?>(null) }
+    val extractPicker = rememberImagePicker(
+        lang = lang,
+        title = tr(lang, "📷 Extrage rețeta din poză", "📷 Extract recipe from photo"),
+        explanation = tr(
+            lang,
+            "Fotografiază o rețetă scrisă (carte, foaie, ecran) sau alege o poză din galerie. Citesc titlul, ingredientele și pașii și completez formularul; tu verifici și salvezi.",
+            "Photograph a written recipe (book, sheet, screen) or pick a photo from the gallery. I read the title, ingredients and steps and fill in the form; you check and save."
+        )
+    ) { uri ->
+        photoUri = uri.toString()
+        extracting = true
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    ScanEngine.scanRecipePhoto(
+                        context, uri,
+                        state.userProducts.map { it.toCatalogProduct() }
+                    )
+                }
+                if (result.ingredients.isEmpty() && result.steps.isEmpty()) {
+                    extractError = tr(
+                        lang,
+                        "Nu am găsit text de rețetă în poză. Încearcă o poză mai clară, dreaptă, cu lumină bună și tot textul în cadru — sau completează manual.",
+                        "I found no recipe text in the photo. Try a clearer, straight photo with good light and all the text in frame — or fill it in manually."
+                    )
+                } else {
+                    if (result.title.isNotBlank()) name = result.title
+                    minutesText = result.minutes.toString()
+                    servingsText = result.servings.toString()
+                    if (result.ingredients.isNotEmpty()) {
+                        ingredients = result.ingredients.map {
+                            IngredientDraft(name = it.name, qtyText = formatQty(it.qty), unit = it.unit)
+                        }
+                    }
+                    if (result.steps.isNotEmpty()) {
+                        stepsText = result.steps.joinToString("\n")
+                    }
+                    extractInfo = tr(
+                        lang,
+                        "Am extras ${result.ingredients.size} ingrediente și ${result.steps.size} pași din poză. Verifică-le mai jos, corectează ce e greșit, apoi apasă Salvează. După salvare, deschide rețeta ca să adaugi lipsurile pe lista de cumpărături.",
+                        "I extracted ${result.ingredients.size} ingredients and ${result.steps.size} steps from the photo. Check them below, fix anything wrong, then tap Save. After saving, open the recipe to add missing items to your shopping list."
+                    )
+                }
+            } catch (e: Exception) {
+                extractError = tr(
+                    lang,
+                    "Citirea pozei nu a reușit (${e.message ?: "eroare necunoscută"}). Încearcă din nou sau completează rețeta manual.",
+                    "Reading the photo failed (${e.message ?: "unknown error"}). Try again or fill in the recipe manually."
+                )
+            } finally {
+                extracting = false
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1046,6 +1116,32 @@ fun OwnRecipeEditor(
             if (photoUri != null) {
                 TextButton(onClick = { photoUri = null }) { Text(tr(lang, "Elimină poza", "Remove photo")) }
             }
+            Spacer(Modifier.height(6.dp))
+            Button(
+                onClick = { extractPicker() },
+                enabled = !extracting,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (extracting) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr(lang, "Citesc rețeta din poză…", "Reading recipe from photo…"))
+                } else {
+                    Icon(Icons.Filled.PhotoCamera, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr(lang, "Extrage rețeta din poză", "Extract recipe from photo"))
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr(
+                    lang,
+                    "Poza de ilustrație nu completează singură rețeta. Butonul verde fotografiază/alege rețeta scrisă și completează automat numele, ingredientele și pașii.",
+                    "The illustration photo does not fill in the recipe by itself. The green button photographs/picks the written recipe and fills in the name, ingredients and steps automatically."
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
             Spacer(Modifier.height(8.dp))
             Text(tr(lang, "Emoji rețetă", "Recipe emoji"), style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1260,5 +1356,28 @@ fun OwnRecipeEditor(
             }
             Spacer(Modifier.height(32.dp))
         }
+    }
+
+    extractInfo?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { extractInfo = null },
+            title = { Text(tr(lang, "✅ Rețetă extrasă din poză", "✅ Recipe extracted from photo")) },
+            text = { Text(msg) },
+            confirmButton = {
+                Button(onClick = { extractInfo = null }) { Text("OK") }
+            }
+        )
+    }
+    extractError?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { extractError = null },
+            title = { Text(tr(lang, "📷 Extragere din poză", "📷 Extract from photo")) },
+            text = { Text(msg) },
+            confirmButton = {
+                Button(onClick = { extractError = null }) {
+                    Text(tr(lang, "Am înțeles", "Got it"))
+                }
+            }
+        )
     }
 }
