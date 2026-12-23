@@ -127,6 +127,12 @@ fun dayNutrition(
  * de tintele zilei; retetele cu ingrediente deja in frigider au avantaj.
  * Valorile sunt estimari din nutrientii ingredientelor.
  */
+private data class MenuCandidate(
+    val recipe: Recipe,
+    val perServing: NutritionTotals,
+    val missing: Int
+)
+
 fun generateDayMenu(
     recipes: List<Recipe>,
     fridge: List<FridgeItem>,
@@ -136,11 +142,10 @@ fun generateDayMenu(
     excludeIds: Set<String> = emptySet()
 ): List<Recipe> {
     if (!targets.isSet || recipes.isEmpty()) return emptyList()
-    data class Scored(val recipe: Recipe, val perServing: NutritionTotals, val missing: Int)
     val pool = recipes
         .filter { it.id !in excludeIds }
         .map { r ->
-            Scored(
+            MenuCandidate(
                 recipe = r,
                 perServing = recipeNutrition(r, r.servings, userProducts).perServing(r.servings),
                 missing = missingCount(r, fridge)
@@ -165,10 +170,10 @@ fun generateDayMenu(
         return d
     }
 
-    val chosen = mutableListOf<Scored>()
+    val chosen = mutableListOf<MenuCandidate>()
     var total = NutritionTotals()
     repeat(meals.coerceIn(1, 5)) {
-        var best: Scored? = null
+        var best: MenuCandidate? = null
         var bestScore = Double.MAX_VALUE
         for (candidate in pool) {
             if (chosen.any { it.recipe.id == candidate.recipe.id }) continue
