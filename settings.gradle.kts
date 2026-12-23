@@ -37,7 +37,11 @@ gradle.beforeProject {
     val emit = { raw: String ->
         raw.lines().forEach { line ->
             val t = line.trim()
-            if ((t.startsWith("e: ") || t.contains("error:")) && !t.contains("::error::")) {
+            if ((t.startsWith("e: ") || t.contains("error:") ||
+                    (t.contains(".kt:") && t.contains(":")) ||
+                    t.startsWith("error:") || t.contains("Unresolved reference") ||
+                    t.contains("Type mismatch") || t.contains("Redeclaration")) &&
+                !t.contains("::error::")) {
                 println("::error::" + t.replace("%", "%25").replace("\r", "%0D"))
             }
         }

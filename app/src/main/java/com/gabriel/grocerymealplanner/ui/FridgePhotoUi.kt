@@ -58,6 +58,14 @@ import kotlinx.coroutines.withContext
  * Recunoasterea ML Kit e pe dispozitiv, gratuita si imperfecta: utilizatorul
  * bifeaza, corecteaza cantitatile, sterge greselile si adauga ce lipseste.
  */
+private data class FridgeFridgeProposalRow(
+    val name: String,
+    val confidence: Float?,
+    val sourceLabel: String,
+    val checked: Boolean = true,
+    val qty: Double = 1.0
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FridgePhotoButton(
@@ -70,16 +78,8 @@ fun FridgePhotoButton(
     val scope = rememberCoroutineScope()
     val lang = state.settings.lang
 
-    data class ProposalRow(
-        val name: String,
-        val confidence: Float?,
-        val sourceLabel: String,
-        val checked: Boolean = true,
-        val qty: Double = 1.0
-    )
-
     var scanning by remember { mutableStateOf(false) }
-    var rows by remember { mutableStateOf<List<ProposalRow>?>(null) }
+    var rows by remember { mutableStateOf<List<FridgeProposalRow>?>(null) }
     var addQuery by remember { mutableStateOf("") }
     var savedCount by remember { mutableStateOf<Int?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -101,7 +101,7 @@ fun FridgePhotoButton(
                 }
                 rows = proposals.map { p ->
                     val product = findProduct(p.productName, state.userProducts)
-                    ProposalRow(
+                    FridgeProposalRow(
                         name = product?.name ?: p.productName,
                         confidence = p.confidence,
                         sourceLabel = p.sourceLabel,
@@ -256,7 +256,7 @@ fun FridgePhotoButton(
                         currency = state.settings.currency,
                         userProducts = state.userProducts,
                         onPick = { product ->
-                            rows = currentRows + ProposalRow(
+                            rows = currentRows + FridgeProposalRow(
                                 name = product.name,
                                 confidence = null,
                                 sourceLabel = tr(lang, "manual", "manual"),
@@ -265,7 +265,7 @@ fun FridgePhotoButton(
                             addQuery = ""
                         },
                         onCreateOwn = { name ->
-                            rows = currentRows + ProposalRow(
+                            rows = currentRows + FridgeProposalRow(
                                 name = name,
                                 confidence = null,
                                 sourceLabel = tr(lang, "manual", "manual"),
