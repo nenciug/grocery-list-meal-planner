@@ -1,3 +1,6 @@
+import java.lang.reflect.Proxy as javaProxy
+import java.util.Collections as javaCollections
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -63,8 +66,8 @@ dependencies {
 // Prin reflexie, ca scriptul sa compileze indiferent de API-ul intern Gradle.
 try {
     val listenerClass = Class.forName("org.gradle.internal.logging.events.OutputEventListener")
-    val seen = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-    val proxy = java.lang.reflect.Proxy.newProxyInstance(
+    val seen = javaCollections.synchronizedSet(mutableSetOf<String>())
+    val proxy = javaProxy.newProxyInstance(
         listenerClass.classLoader, arrayOf(listenerClass)
     ) { _, method, args ->
         if (method.name == "onOutput" && args != null && args.isNotEmpty() && args[0] != null) {
