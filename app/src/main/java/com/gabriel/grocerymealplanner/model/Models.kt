@@ -122,6 +122,8 @@ data class Settings(
     val autoFridge: Boolean = true,
     val lang: String = "RO", // RO sau EN (interfata completa)
     val premiumTest: Boolean = false,
+    val trialStartMillis: Long = 0L, // inceputul trialului de 7 zile (0 = neinregistrat)
+    val trialLastSeenMillis: Long = 0L, // cea mai mare data vazuta (anti ceas dat inapoi)
     val imperial: Boolean = false, // afisare unitati imperiale (lb/oz/fl oz), stocare metrica
     val targets: NutritionTargets = NutritionTargets()
 )
@@ -189,6 +191,8 @@ object StateJson {
             put("currency", state.settings.currency); put("dark", state.settings.dark)
             put("autoFridge", state.settings.autoFridge); put("lang", state.settings.lang)
             put("premiumTest", state.settings.premiumTest)
+            put("trialStartMillis", state.settings.trialStartMillis)
+            put("trialLastSeenMillis", state.settings.trialLastSeenMillis)
             put("imperial", state.settings.imperial)
             put("targets", JSONObject().apply {
                 put("kcal", state.settings.targets.kcal)
@@ -326,6 +330,8 @@ object StateJson {
                 autoFridge = sObj.optBoolean("autoFridge", true),
                 lang = sObj.optString("lang", "RO"),
                 premiumTest = sObj.optBoolean("premiumTest", false),
+                trialStartMillis = sObj.optLong("trialStartMillis", 0L),
+                trialLastSeenMillis = sObj.optLong("trialLastSeenMillis", 0L),
                 imperial = sObj.optBoolean("imperial", false),
                 targets = if (tObj == null) NutritionTargets() else NutritionTargets(
                     kcal = tObj.optDouble("kcal", 0.0),

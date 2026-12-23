@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gabriel.grocerymealplanner.billing.BillingManager
+import com.gabriel.grocerymealplanner.data.TrialInfo
 import com.gabriel.grocerymealplanner.data.categoryEmoji
 import com.gabriel.grocerymealplanner.model.AppState
 import com.gabriel.grocerymealplanner.model.ShopList
@@ -67,7 +68,7 @@ import com.gabriel.grocerymealplanner.model.generateDayMenu
 import com.gabriel.grocerymealplanner.model.formatQty
 import com.gabriel.grocerymealplanner.model.recipeStatus
 
-private enum class MorePage { MENU, WEEKLY, STATS, SETTINGS, PREMIUM, HISTORY, PRODUCTS }
+private enum class MorePage { MENU, WEEKLY, STATS, SETTINGS, PREMIUM, HISTORY, PRODUCTS, SHARE }
 
 private val DAY_NAMES_RO = listOf("Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică")
 private val DAY_NAMES_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -79,6 +80,8 @@ private fun dayName(day: Int, lang: String): String =
 fun MoreScreen(
     state: AppState,
     isPremium: Boolean,
+    paidPremium: Boolean,
+    trial: TrialInfo,
     billing: BillingManager,
     onUpdate: ((AppState) -> AppState) -> Unit,
     openPremiumSignal: Int
@@ -93,7 +96,13 @@ fun MoreScreen(
         MorePage.MENU -> MoreMenu(
             state = state,
             isPremium = isPremium,
+            paidPremium = paidPremium,
+            trial = trial,
             onOpen = { page = it }
+        )
+        MorePage.SHARE -> ShareScreen(
+            state = state, onUpdate = onUpdate,
+            onBack = { page = MorePage.MENU }
         )
         MorePage.PRODUCTS -> UserProductsScreen(
             state = state, onUpdate = onUpdate,
@@ -114,7 +123,7 @@ fun MoreScreen(
             onBack = { page = MorePage.MENU }
         )
         MorePage.PREMIUM -> PremiumScreen(
-            state = state, isPremium = isPremium, billing = billing,
+            state = state, isPremium = isPremium, paidPremium = paidPremium, trial = trial, billing = billing,
             onUpdate = onUpdate,
             onBack = { page = MorePage.MENU }
         )
@@ -126,7 +135,7 @@ fun MoreScreen(
 }
 
 @Composable
-private fun MoreMenu(state: AppState, isPremium: Boolean, onOpen: (MorePage) -> Unit) {
+private fun MoreMenu(state: AppState, isPremium: Boolean, paidPremium: Boolean, trial: TrialInfo, onOpen: (MorePage) -> Unit) {
     val lang = state.settings.lang
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
@@ -149,18 +158,25 @@ private fun MoreMenu(state: AppState, isPremium: Boolean, onOpen: (MorePage) -> 
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (isPremium) tr(lang, "Premium activ 🎉", "Premium active 🎉") else tr(lang, "Treci la Premium", "Go Premium"),
+                            when {
+                                paidPremium -> tr(lang, "Premium activ 🎉", "Premium active 🎉")
+                                trial.active -> tr(lang, "🎁 Trial Premium: ${trial.daysLeft} ${if (trial.daysLeft == 1) "zi rămasă" else "zile rămase"}", "🎁 Premium trial: ${trial.daysLeft} ${if (trial.daysLeft == 1) "day" else "days"} left")
+                                else -> tr(lang, "Trial încheiat — treci la Premium", "Trial ended — go Premium")
+                            },
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            if (isPremium) tr(lang, "Ai toate funcțiile deblocate.", "All features are unlocked.")
-                            else tr(lang, "Liste nelimitate, meniu săptămânal, statistici — ~3 €/lună.", "Unlimited lists, weekly menu, statistics — ~€3/month.")
+                            when {
+                                paidPremium -> tr(lang, "Ai toate funcțiile deblocate.", "All features are unlocked.")
+                                trial.active -> tr(lang, "Toate funcțiile sunt active în trial. După expirare, Premium e ~3 €/lună.", "All features are active during the trial. After it ends, Premium is ~€3/month.")
+                                else -> tr(lang, "Listele și frigiderul rămân utilizabile. Funcțiile Premium: ~3 €/lună.", "Lists and fridge stay usable. Premium features: ~€3/month.")
+                            }
                         )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { onOpen(MorePage.PREMIUM) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isPremium) tr(lang, "Vezi Premium", "View Premium") else tr(lang, "Descoperă Premium", "Discover Premium"))
+                    Text(if (paidPremium) tr(lang, "Vezi Premium", "View Premium") else tr(lang, "Vezi Premium / abonează-te", "View Premium / subscribe"))
                 }
             }
         }
@@ -194,6 +210,12 @@ private fun MoreMenu(state: AppState, isPremium: Boolean, onOpen: (MorePage) -> 
             tr(lang, "Listele finalizate și arhivate", "Finished and archived lists"),
             lang
         ) { onOpen(MorePage.HISTORY) }
+        MenuRow(
+            "🔗",
+            tr(lang, "Partajare prin cod", "Share by code"),
+            tr(lang, "Trimite/primește liste, frigider, rețete ca cod sau QR, fără server", "Send/receive lists, fridge, recipes as a code or QR, no server"),
+            lang
+        ) { onOpen(MorePage.SHARE) }
         MenuRow(
             "⚙️",
             tr(lang, "Setări", "Settings"),
@@ -810,6 +832,8 @@ private fun SettingSwitch(
 private fun PremiumScreen(
     state: AppState,
     isPremium: Boolean,
+    paidPremium: Boolean,
+    trial: TrialInfo,
     billing: BillingManager,
     onUpdate: ((AppState) -> AppState) -> Unit,
     onBack: () -> Unit
@@ -842,13 +866,20 @@ private fun PremiumScreen(
                 Text("👑", style = MaterialTheme.typography.displayMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (isPremium) tr(lang, "Premium activ", "Premium active") else "Grocery List & Meal Planner Premium",
+                    when {
+                        paidPremium -> tr(lang, "Premium activ", "Premium active")
+                        trial.active -> tr(lang, "🎁 Trial Premium: ${trial.daysLeft} ${if (trial.daysLeft == 1) "zi rămasă" else "zile rămase"}", "🎁 Premium trial: ${trial.daysLeft} ${if (trial.daysLeft == 1) "day" else "days"} left")
+                        else -> tr(lang, "Trialul s-a încheiat", "Your trial has ended")
+                    },
                     style = MaterialTheme.typography.titleLarge
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (isPremium) tr(lang, "Mulțumim! Ai toate funcțiile deblocate.", "Thank you! All features are unlocked.")
-                    else tr(lang, "Totul nelimitat, pentru o bucătărie fără griji.", "Everything unlimited, for a worry-free kitchen.")
+                    when {
+                        paidPremium -> tr(lang, "Mulțumim! Ai toate funcțiile deblocate.", "Thank you! All features are unlocked.")
+                        trial.active -> tr(lang, "Ai toate funcțiile active în trialul de 7 zile. Abonează-te ca să le păstrezi după expirare.", "All features are active in your 7-day trial. Subscribe to keep them after it ends.")
+                        else -> tr(lang, "Listele și frigiderul de bază rămân utilizabile, datele tale nu sunt blocate. Abonează-te pentru funcțiile Premium.", "Basic lists and fridge stay usable, your data is not locked. Subscribe for Premium features.")
+                    }
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
@@ -888,7 +919,7 @@ private fun PremiumScreen(
         }
         Spacer(Modifier.height(18.dp))
 
-        if (!isPremium) {
+        if (!paidPremium) {
             Button(
                 onClick = {
                     val activity = context as? Activity

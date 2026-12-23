@@ -140,8 +140,31 @@ scanarea bonului / codului de bare / pozei frigiderului / datei de expirare
   salvate metric, fără pierderi)
 - Mod întunecat, intrare automată în frigider on/off
 
-### 👑 Premium (freemium)
-- Gratuit: max. 3 liste active, max. 10 rețete proprii, fără meniu săptămânal/statistici
+### 🔗 Partajare prin cod (fără server)
+- Export liste / frigider / rețete proprii ca **cod text compact** (JSON comprimat
+  GZIP + Base64, prefix de versiune `GLMP1:`) + **cod QR generat local** (ZXing
+  core 3.5.4) când codul încape lizibil într-un QR; altfel cod text + share sheet
+  (WhatsApp etc.) și copiere în clipboard
+- Import prin **lipire cod** sau **scanare QR** (ML Kit barcode existent, cameră/galerie),
+  cu **previzualizare** (ce liste/produse/rețete vin) și alegere **Adaugă copie**
+  (nimic nu se pierde) sau **Suprascrie** secțiunile din cod, cu confirmare
+- Onest: e o **copie la moment, nu sincronizare live** — modificările ulterioare
+  nu se propagă între telefoane
+
+### 👑 Premium (freemium) + trial 7 zile
+- **Trial 7 zile cu toate opțiunile active** de la prima deschidere, cu banner
+  clar „trial: X zile rămase"; la expirare funcțiile Premium se blochează fără
+  abonament, dar **listele/frigiderul de bază rămân utilizabile** (datele
+  utilizatorului nu se blochează), cu ecran de abonare Premium ~3 €/lună
+- Anti-resetare fără server: data primei instalări (`firstInstallTime`, deci
+  ștergerea datelor nu resetează o instalare nouă), marcaj persistent în
+  DataStore + fișier în spațiul aplicației (cel mai vechi câștigă), verificare
+  monotonă a datei (ceas dat înapoi = trialul nu se prelungește). Limită onestă:
+  dezinstalarea + reinstalarea resetează marcajele locale; la publicare se
+  activează **trialul oficial Google Play** (offer cu free trial pe abonamentul
+  `premium_monthly`) — codul e pregătit: abonamentul Play activ (inclusiv în
+  trialul lui) deblochează totul indiferent de trialul local
+- După trial, gratuit: max. 3 liste active, max. 10 rețete proprii, fără meniu săptămânal/statistici
 - Premium ~3 €/lună: totul nelimitat
 - Integrare **Google Play Billing** reală (produs de abonament `premium_monthly`):
   achiziție, restaurare, confirmare (acknowledge). Dacă produsul nu e configurat

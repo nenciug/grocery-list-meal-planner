@@ -15,8 +15,8 @@ android {
         applicationId = "com.gabriel.grocerymealplanner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {
@@ -59,6 +59,8 @@ dependencies {
     // Poza frigider: etichete + obiecte, modele incluse in APK (bundled), offline.
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:object-detection:17.0.2")
+    // Generare cod QR local pentru partajarea prin cod (fara server).
+    implementation("com.google.zxing:core:3.5.4")
 }
 
 // Diagnostic CI: republica erorile compilatorului Kotlin ca adnotari ::error::
@@ -133,4 +135,8 @@ val reportKotlinErrors = tasks.register("reportKotlinErrors") {
         }
     }
 }
-tasks.named("compileDebugKotlin") { finalizedBy(reportKotlinErrors) }
+tasks.configureEach {
+    if (name == "compileDebugKotlin") {
+        finalizedBy(reportKotlinErrors)
+    }
+}
