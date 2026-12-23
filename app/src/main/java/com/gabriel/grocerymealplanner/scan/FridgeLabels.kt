@@ -159,15 +159,39 @@ object FridgeLabels {
      */
     fun proposals(labels: List<Pair<String, Float>>): List<Proposal> {
         val best = mutableMapOf<String, Proposal>()
+        // Cheile lungi intai: "orange juice" inaintea lui "orange"/"juice".
+        val sortedKeys = labelToProduct.keys.sortedByDescending { it.length }
         for ((rawLabel, confidence) in labels) {
             val key = normalizeName(rawLabel)
             if (key in genericLabels) continue
-            val product = labelToProduct[key] ?: continue
+            // Potrivire exacta sau partiala pe cuvinte: "tomato soup" -> Roșii.
+            val product = labelToProduct[key]
+                ?: sortedKeys.firstOrNull { mapped ->
+                    key.split(" ").containsAll(mapped.split(" "))
+                }?.let { labelToProduct[it] }
+                ?: continue
             val existing = best[product]
             if (existing == null || confidence > existing.confidence) {
                 best[product] = Proposal(product, confidence, rawLabel)
             }
         }
         return best.values.sortedByDescending { it.confidence }
+    }
+
+    /**
+     * Propuneri din textul citit pe ambalaje (OCR): fiecare linie e potrivita
+     * cu catalogul (RO + EN). Prinde produsele ambalate pe care etichetele
+     * vizuale le rateaza. Incredere fixa, revizuirea ramane obligatorie.
+     */
+    fun proposalsFromText(lines: List<String>): List<Proposal> {
+        val best = mutableMapOf<String, Proposal>()
+        for (line in lines) {
+            if (line.trim().length < 3) continue
+            val match = ReceiptParser.matchCatalog(line) ?: continue
+            if (!best.containsKey(match.name)) {
+                best[match.name] = Proposal(match.name, 0.85f, line.trim().take(40))
+            }
+        }
+        return best.values.toList()
     }
 }

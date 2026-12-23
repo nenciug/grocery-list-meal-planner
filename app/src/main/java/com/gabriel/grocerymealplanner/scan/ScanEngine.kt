@@ -110,7 +110,7 @@ object ScanEngine {
 
         val labeler = ImageLabeling.getClient(
             ImageLabelerOptions.Builder()
-                .setConfidenceThreshold(0.45f)
+                .setConfidenceThreshold(0.35f)
                 .build()
         )
         try {
@@ -150,6 +150,24 @@ object ScanEngine {
             detector.close()
         }
 
-        return FridgeLabels.proposals(labels)
+        val fromLabels = FridgeLabels.proposals(labels)
+
+        // OCR pe ambalaje: textul de pe produse (nume/marca) potrivit cu
+        // catalogul prinde ce etichetele vizuale rateaza. Esec OCR nu strica
+        // propunerile vizuale.
+        val fromText = try {
+            FridgeLabels.proposalsFromText(scanTextLines(context, uri))
+        } catch (e: Exception) {
+            emptyList()
+        }
+
+        val merged = LinkedHashMap<String, FridgeLabels.Proposal>()
+        for (proposal in fromLabels + fromText) {
+            val existing = merged[proposal.productName]
+            if (existing == null || proposal.confidence > existing.confidence) {
+                merged[proposal.productName] = proposal
+            }
+        }
+        return merged.values.sortedByDescending { it.confidence }
     }
 }
