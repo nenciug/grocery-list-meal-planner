@@ -343,8 +343,11 @@ private val n_yogurtGreek = Nutrition(97.0, 9.0, 3.6, 5.0, 0.0, 3.2, 0.1)
 private val n_zacusca = Nutrition(120.0, 2.0, 10.0, 8.0, 3.0, 6.0, 0.8)
 private val n_zucchini = Nutrition(17.0, 1.2, 3.1, 0.3, 1.0, 2.5, 0.01)
 
-/** Catalogul complet: 813 produse. Preturile sunt orientative (RON) si se pot edita. */
-val CATALOG: List<CatalogProduct> = listOf(
+/** Catalogul complet: 813 produse, impartit in parti ca initializatorul
+ *  clasei sa nu depaseasca limita JVM de 64 KB per metoda. */
+val CATALOG: List<CatalogProduct> = catalogPart1() + catalogPart2() + catalogPart3() + catalogPart4() + catalogPart5()
+
+private fun catalogPart1(): List<CatalogProduct> = listOf(
     // ---- Legume & Fructe (135) ----
     // Legume
     p("Cartofi", "Potatoes", "🥔", VEG, "kg", 3.5, "Legume", 0.0, n_potato),
@@ -536,6 +539,9 @@ val CATALOG: List<CatalogProduct> = listOf(
     p("Ricotta", "Ricotta", "🧀", DAIRY, "buc", 9.0, "Brânzeturi", 250.0, n_ricotta),
     p("Mascarpone", "Mascarpone", "🧀", DAIRY, "buc", 13.0, "Brânzeturi", 250.0, n_mascarpone),
     p("Cremă de brânză", "Cream cheese", "🧀", DAIRY, "buc", 8.0, "Brânzeturi", 200.0, n_creamCheese),
+)
+
+private fun catalogPart2(): List<CatalogProduct> = listOf(
     p("Brânză topită", "Processed cheese", "🧀", DAIRY, "pachet", 9.0, "Brânzeturi", 200.0, n_creamCheese),
     p("Brânză cu mucegai albastru", "Blue cheese", "🧀", DAIRY, "pachet", 18.0, "Brânzeturi", 150.0, n_cheeseBlue),
     p("Brie", "Brie cheese", "🧀", DAIRY, "pachet", 16.0, "Brânzeturi", 200.0, n_cheeseSoft),
@@ -754,6 +760,9 @@ val CATALOG: List<CatalogProduct> = listOf(
     p("Naan", "Naan bread", "🫓", BAKERY, "pachet", 10.0, "Lipii & tortilla", 280.0, n_wrap),
     // Gustări de panificație
     p("Grisine", "Breadsticks", "🥖", BAKERY, "pachet", 6.0, "Gustări de panificație", 150.0, n_cracker),
+)
+
+private fun catalogPart3(): List<CatalogProduct> = listOf(
     p("Pesmet", "Breadcrumbs", "🍞", BAKERY, "pachet", 5.0, "Gustări de panificație", 400.0, n_breadcrumbs),
     p("Crutoane", "Croutons", "🍞", BAKERY, "pachet", 6.0, "Gustări de panificație", 150.0, n_cracker),
     // Pâine
@@ -957,6 +966,9 @@ val CATALOG: List<CatalogProduct> = listOf(
     p("Nuci", "Walnuts", "🌰", PANTRY, "pachet", 18.0, "Nuci & semințe", 200.0, n_walnut),
     p("Migdale", "Almonds", "🌰", PANTRY, "pachet", 20.0, "Nuci & semințe", 200.0, n_almond),
     p("Alune de pădure", "Hazelnuts", "🌰", PANTRY, "pachet", 18.0, "Nuci & semințe", 200.0, n_nuts),
+)
+
+private fun catalogPart4(): List<CatalogProduct> = listOf(
     p("Arahide", "Peanuts", "🥜", PANTRY, "pachet", 9.0, "Nuci & semințe", 300.0, n_peanut),
     p("Caju", "Cashews", "🌰", PANTRY, "pachet", 20.0, "Nuci & semințe", 200.0, n_nuts),
     p("Fistic", "Pistachios", "🌰", PANTRY, "pachet", 24.0, "Nuci & semințe", 200.0, n_nuts),
@@ -1177,6 +1189,9 @@ val CATALOG: List<CatalogProduct> = listOf(
     p("Pește congelat", "Frozen fish", "🐟", FROZEN, "kg", 34.0, "Pește congelat", 0.0, n_fishWhite),
     p("File de cod congelat", "Frozen cod fillet", "🐟", FROZEN, "pachet", 28.0, "Pește congelat", 500.0, n_fishWhite),
     p("Somon congelat", "Frozen salmon", "🐟", FROZEN, "pachet", 42.0, "Pește congelat", 500.0, n_salmon),
+)
+
+private fun catalogPart5(): List<CatalogProduct> = listOf(
     // Fructe de mare congelate
     p("Creveți congelați", "Frozen shrimp", "🦐", FROZEN, "pachet", 32.0, "Fructe de mare congelate", 400.0, n_shrimp),
     p("Fructe de mare congelate", "Frozen seafood mix", "🦑", FROZEN, "pachet", 28.0, "Fructe de mare congelate", 450.0, n_seafood),
@@ -1348,6 +1363,7 @@ val CATALOG: List<CatalogProduct> = listOf(
     p("Tacâmuri de unică folosință", "Disposable cutlery", "🍴", OTHER, "pachet", 10.0, "Petrecere", 150.0, null),
     p("Șervețele de masă", "Table napkins", "🧻", OTHER, "pachet", 7.0, "Petrecere", 150.0, null),
 )
+
 
 /** Nume normalizate precalculate o singura data, pentru cautare rapida. */
 private class SearchEntry(

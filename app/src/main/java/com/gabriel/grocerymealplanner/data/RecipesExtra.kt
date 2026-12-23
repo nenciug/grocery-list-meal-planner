@@ -6,7 +6,7 @@ import com.gabriel.grocerymealplanner.model.RecipeIngredient
 private fun ingX(name: String, qty: Double, unit: String) = RecipeIngredient(name, qty, unit)
 
 /** 60 de retete incluse suplimentare (total 100 cu cele din Recipes.kt), offline. Ingredientele folosesc nume din catalog. */
-val BUILTIN_RECIPES_EXTRA: List<Recipe> = listOf(
+val BUILTIN_RECIPES_EXTRA: List<Recipe> by lazy { listOf(
     Recipe("x-oua-posate-avocado", "Ouă poșate cu avocado pe pâine prăjită", "🥑", 15, 2, "Ușor", listOf("rapid", "vegetarian"),
         listOf(ingX("Ouă", 4.0, "buc"), ingX("Avocado", 2.0, "buc"), ingX("Pâine", 1.0, "buc"), ingX("Roșii cherry", 1.0, "pachet"), ingX("Lămâi", 0.1, "kg")),
         listOf("Prăjește feliile de pâine.", "Pasează avocado cu suc de lămâie și sare.", "Poșează ouăle 3 minute în apă fierbinte cu puțin oțet.", "Așază avocado și ouăle pe pâine, adaugă roșii cherry tăiate."), own = false),
@@ -187,10 +187,10 @@ val BUILTIN_RECIPES_EXTRA: List<Recipe> = listOf(
     Recipe("x-ceai-ghimbir", "Ceai de ghimbir cu lămâie și miere", "🍵", 10, 2, "Ușor", listOf("rapid", "ieftin", "vegetarian", "fără gluten"),
         listOf(ingX("Ghimbir proaspăt", 0.05, "kg"), ingX("Lămâi", 0.15, "kg"), ingX("Miere", 1.0, "buc"), ingX("Mentă proaspătă", 1.0, "buc")),
         listOf("Taie ghimbirul felii subțiri.", "Fierbe-l în 600 ml apă, 8 minute.", "Strecoară, adaugă suc de lămâie și miere după gust.", "Servește cald, cu frunze de mentă."), own = false)
-)
+) }
 
 /** English translations of the 60 extra built-in recipes, keyed by recipe id. */
-val RECIPES_EN_EXTRA: Map<String, RecipeEn> = mapOf(
+val RECIPES_EN_EXTRA: Map<String, RecipeEn> by lazy { mapOf(
     "x-oua-posate-avocado" to RecipeEn(
         name = "Poached Eggs with Avocado on Toast",
         difficulty = "Easy",
@@ -1293,4 +1293,4 @@ val RECIPES_EN_EXTRA: Map<String, RecipeEn> = mapOf(
             "Serve hot, with mint leaves."
         )
     )
-)
+) }
