@@ -52,8 +52,20 @@ class AppStore(private val context: Context) {
     }
 
     private fun seed(state: AppState): AppState {
+        // Prima pornire: limba dispozitivului decide interfata (romana -> RO, altfel EN).
+        // Utilizatorii existenti (seeded=true) isi pastreaza alegerea; nu se suprascrie nimic.
+        val deviceLang = java.util.Locale.getDefault().language
+        val lang = if (deviceLang == "ro") "RO" else "EN"
+        val currency = when (lang) {
+            "RO" -> "RON"
+            else -> when (java.util.Locale.getDefault().country) {
+                "US" -> "USD"
+                "GB" -> "GBP"
+                else -> "EUR"
+            }
+        }
         val demo = ShopList(
-            name = "Cumpărături săptămână",
+            name = if (lang == "RO") "Cumpărături săptămână" else "Weekly shopping",
             budget = 250.0,
             items = listOf(
                 ShopItem(name = "Lapte", emoji = "🥛", category = "Lactate & Ouă", qty = 2.0, unit = "l", price = 7.0),
@@ -63,7 +75,11 @@ class AppStore(private val context: Context) {
                 ShopItem(name = "Piept de pui", emoji = "🍗", category = "Carne & Pește", qty = 1.0, unit = "kg", price = 26.0)
             )
         )
-        return state.copy(lists = listOf(demo) + state.lists, seeded = true)
+        return state.copy(
+            lists = listOf(demo) + state.lists,
+            seeded = true,
+            settings = state.settings.copy(lang = lang, currency = currency)
+        )
     }
 
     fun update(transform: (AppState) -> AppState) {

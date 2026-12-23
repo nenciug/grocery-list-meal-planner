@@ -1,13 +1,72 @@
 package com.gabriel.grocerymealplanner.model
 
-import com.gabriel.grocerymealplanner.data.catalogByName
+import com.gabriel.grocerymealplanner.data.findProduct
 import java.util.Locale
 
 // ---------- Formatari ----------
 
 fun formatMoney(amount: Double, currency: String): String {
-    val symbol = if (currency == "EUR") "€" else "RON"
-    return String.format(Locale("ro", "RO"), "%.2f %s", amount, symbol)
+    val symbol = when (currency) {
+        "EUR" -> "€"
+        "USD" -> "$"
+        "GBP" -> "£"
+        else -> "RON"
+    }
+    val locale = if (currency == "RON") Locale("ro", "RO") else Locale.US
+    return String.format(locale, "%.2f %s", amount, symbol)
+}
+
+/** Pret orientativ din catalog (RON) convertit aproximativ in moneda aleasa. */
+fun catalogPriceIn(priceRon: Double, currency: String): Double = when (currency) {
+    "EUR" -> priceRon / 5.0
+    "USD" -> priceRon / 4.6
+    "GBP" -> priceRon / 5.9
+    else -> priceRon
+}
+
+/** Eticheta unitatii pentru afisare (RO/EN, metric/imperial). Stocarea ramane metrica. */
+fun unitLabel(unit: String, lang: String, imperial: Boolean): String {
+    if (imperial) {
+        return when (unit) {
+            "kg" -> "lb"
+            "g" -> "oz"
+            "l" -> "fl oz"
+            "ml" -> "fl oz"
+            "buc" -> "pcs"
+            "pachet" -> "pack"
+            "cutie" -> "box"
+            else -> unit
+        }
+    }
+    if (lang == "EN") {
+        return when (unit) {
+            "buc" -> "pcs"
+            "pachet" -> "pack"
+            "cutie" -> "box"
+            else -> unit
+        }
+    }
+    return unit
+}
+
+/** Cantitate convertita pentru afisare imperiala (valoare, unitate afisata). */
+fun displayQty(qty: Double, unit: String, imperial: Boolean): Pair<Double, String> {
+    if (!imperial) return qty to unit
+    return when (unit) {
+        "kg" -> qty * 2.20462 to "lb"
+        "g" -> qty / 28.3495 to "oz"
+        "l" -> qty * 33.814 to "fl oz"
+        "ml" -> qty / 29.5735 to "fl oz"
+        else -> qty to unit
+    }
+}
+
+/** Pas de +/- in unitatea metrica stocata, potrivit pentru afisarea aleasa. */
+fun qtyStep(unit: String, imperial: Boolean): Double = when (unit) {
+    "kg", "l" -> if (imperial) 0.4536 else 0.5
+    "g" -> if (imperial) 28.35 else 100.0
+    "ml" -> if (imperial) 29.57 else 100.0
+    else -> 1.0
 }
 
 fun formatQty(qty: Double): String {
@@ -80,7 +139,7 @@ fun addMissingToList(state: AppState, listId: String, missing: List<IngredientSt
                         if (it.id == existing.id) it.copy(qty = it.qty + m.missingQty) else it
                     }
                 } else {
-                    val cat = catalogByName(name)
+                    val cat = findProduct(name, state.userProducts)
                     val price = state.priceMemory[normalizeName(name)] ?: cat?.priceRon ?: 0.0
                     items + ShopItem(
                         name = name,
@@ -117,7 +176,7 @@ fun toggleItemChecked(state: AppState, listId: String, itemId: String): AppState
                         fridge,
                         FridgeItem(
                             name = item.name, emoji = item.emoji, category = item.category,
-                            qty = item.qty, unit = item.unit
+                            qty = item.qty, unit = item.unit, photoUri = item.photoUri
                         )
                     )
                 }
@@ -140,33 +199,37 @@ fun addToFridge(fridge: List<FridgeItem>, newItem: FridgeItem): List<FridgeItem>
 
 // ---------- Texte de partajare ----------
 
-fun listShareText(list: ShopList, currency: String): String {
+fun listShareText(list: ShopList, currency: String, lang: String = "RO"): String {
     val sb = StringBuilder()
     sb.append("🛒 ").append(list.name).append("\n")
     for (item in list.items) {
         sb.append(if (item.checked) "☑ " else "☐ ")
             .append(item.emoji).append(" ").append(item.name)
-            .append(" — ").append(formatQty(item.qty)).append(" ").append(item.unit)
+            .append(" — ").append(formatQty(item.qty)).append(" ").append(unitLabel(item.unit, lang, false))
         if (item.price > 0) sb.append(" · ").append(formatMoney(item.lineTotal, currency))
         sb.append("\n")
     }
     sb.append("Total: ").append(formatMoney(list.total, currency))
-    sb.append(" (cumpărat: ").append(formatMoney(list.totalChecked, currency))
-    sb.append(", rămas: ").append(formatMoney(list.totalUnchecked, currency)).append(")")
+    sb.append(if (lang == "EN") " (bought: " else " (cumpărat: ").append(formatMoney(list.totalChecked, currency))
+    sb.append(if (lang == "EN") ", remaining: " else ", rămas: ").append(formatMoney(list.totalUnchecked, currency)).append(")")
     return sb.toString()
 }
 
-fun recipeShareText(recipe: Recipe): String {
+fun recipeShareText(recipe: Recipe, lang: String = "RO"): String {
     val sb = StringBuilder()
-    sb.append(recipe.emoji).append(" ").append(recipe.name).append("\n")
-    sb.append("⏱ ").append(recipe.minutes).append(" min · ").append(recipe.servings).append(" porții\n\n")
-    sb.append("Ingrediente:\n")
+    val en = if (lang == "EN") com.gabriel.grocerymealplanner.data.RECIPES_EN[recipe.id] else null
+    sb.append(recipe.emoji).append(" ").append(en?.name ?: recipe.name).append("\n")
+    sb.append("⏱ ").append(recipe.minutes).append(" min · ").append(recipe.servings)
+        .append(if (lang == "EN") " servings\n\n" else " porții\n\n")
+    sb.append(if (lang == "EN") "Ingredients:\n" else "Ingrediente:\n")
     for (ing in recipe.ingredients) {
-        sb.append("• ").append(ing.name).append(" — ")
-            .append(formatQty(ing.qty)).append(" ").append(ing.unit).append("\n")
+        sb.append("• ").append(en?.ingredientNames?.get(ing.name) ?: ing.name).append(" — ")
+            .append(formatQty(ing.qty)).append(" ").append(unitLabel(ing.unit, lang, false)).append("\n")
     }
-    sb.append("\nPași:\n")
-    recipe.steps.forEachIndexed { i, step -> sb.append(i + 1).append(". ").append(step).append("\n") }
+    sb.append(if (lang == "EN") "\nSteps:\n" else "\nPași:\n")
+    (en?.steps ?: recipe.steps).forEachIndexed { i, step ->
+        sb.append(i + 1).append(". ").append(step).append("\n")
+    }
     return sb.toString()
 }
 

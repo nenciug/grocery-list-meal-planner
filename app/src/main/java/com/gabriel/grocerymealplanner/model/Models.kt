@@ -23,7 +23,8 @@ data class ShopItem(
     val qty: Double = 1.0,
     val unit: String = "buc",
     val price: Double = 0.0,
-    val checked: Boolean = false
+    val checked: Boolean = false,
+    val photoUri: String? = null
 ) {
     val lineTotal: Double get() = qty * price
 }
@@ -48,7 +49,8 @@ data class FridgeItem(
     val category: String = "Altele",
     val qty: Double = 1.0,
     val unit: String = "buc",
-    val expiryMillis: Long? = null
+    val expiryMillis: Long? = null,
+    val photoUri: String? = null
 )
 
 data class RecipeIngredient(
@@ -68,7 +70,10 @@ data class Recipe(
     val ingredients: List<RecipeIngredient> = emptyList(),
     val steps: List<String> = emptyList(),
     val own: Boolean = false,
-    val photoUri: String? = null
+    val photoUri: String? = null,
+    // Nutritie manuala optionala (per portie), pentru retete proprii fara ingrediente din catalog
+    val manualKcalPerServing: Double? = null,
+    val manualProteinPerServing: Double? = null
 )
 
 /** Produs invatat local pentru un cod de bare scanat (fara baza online). */
@@ -81,12 +86,30 @@ data class BarcodeProduct(
     val price: Double = 0.0
 )
 
+/** Produs propriu al utilizatorului: persista local, apare in cautare peste tot. */
+data class UserProduct(
+    val id: String = newId(),
+    val name: String,
+    val emoji: String = "🛒",
+    val category: String = "Altele",
+    val unit: String = "buc",
+    val price: Double = 0.0,
+    val photoUri: String? = null, // poza utilizatorului; fara poza se foloseste pictograma categoriei
+    val gramsPerUnit: Double = 0.0,
+    // Nutritie optionala per 100 g/ml (estimari introduse de utilizator)
+    val kcal100: Double? = null,
+    val protein100: Double? = null,
+    val carbs100: Double? = null,
+    val fat100: Double? = null
+)
+
 data class Settings(
-    val currency: String = "RON", // RON sau EUR
+    val currency: String = "RON", // RON, EUR, USD sau GBP
     val dark: Boolean = false,
     val autoFridge: Boolean = true,
-    val lang: String = "RO", // RO sau EN (interfata principala)
-    val premiumTest: Boolean = false
+    val lang: String = "RO", // RO sau EN (interfata completa)
+    val premiumTest: Boolean = false,
+    val imperial: Boolean = false // afisare unitati imperiale (lb/oz/fl oz), stocare metrica
 )
 
 data class AppState(
@@ -98,6 +121,7 @@ data class AppState(
     val settings: Settings = Settings(),
     val priceMemory: Map<String, Double> = emptyMap(), // nume normalizat -> ultimul pret
     val barcodes: List<BarcodeProduct> = emptyList(), // coduri de bare invatate pe telefon
+    val userProducts: List<UserProduct> = emptyList(), // produse proprii ale utilizatorului
     val seeded: Boolean = false
 ) {
     val activeLists: List<ShopList> get() = lists.filter { it.archivedAt == null }
@@ -123,6 +147,7 @@ object StateJson {
                                 put("id", i.id); put("name", i.name); put("emoji", i.emoji)
                                 put("category", i.category); put("qty", i.qty); put("unit", i.unit)
                                 put("price", i.price); put("checked", i.checked)
+                                if (i.photoUri != null) put("photoUri", i.photoUri)
                             })
                         }
                     })
@@ -135,6 +160,7 @@ object StateJson {
                     put("id", f.id); put("name", f.name); put("emoji", f.emoji)
                     put("category", f.category); put("qty", f.qty); put("unit", f.unit)
                     if (f.expiryMillis != null) put("expiry", f.expiryMillis)
+                    if (f.photoUri != null) put("photoUri", f.photoUri)
                 })
             }
         })
@@ -149,6 +175,7 @@ object StateJson {
             put("currency", state.settings.currency); put("dark", state.settings.dark)
             put("autoFridge", state.settings.autoFridge); put("lang", state.settings.lang)
             put("premiumTest", state.settings.premiumTest)
+            put("imperial", state.settings.imperial)
         })
         root.put("priceMemory", JSONObject().apply {
             state.priceMemory.forEach { (k, v) -> put(k, v) }
@@ -158,6 +185,20 @@ object StateJson {
                 put(JSONObject().apply {
                     put("code", b.code); put("name", b.name); put("emoji", b.emoji)
                     put("category", b.category); put("unit", b.unit); put("price", b.price)
+                })
+            }
+        })
+        root.put("userProducts", JSONArray().apply {
+            state.userProducts.forEach { u ->
+                put(JSONObject().apply {
+                    put("id", u.id); put("name", u.name); put("emoji", u.emoji)
+                    put("category", u.category); put("unit", u.unit); put("price", u.price)
+                    if (u.photoUri != null) put("photoUri", u.photoUri)
+                    put("gramsPerUnit", u.gramsPerUnit)
+                    if (u.kcal100 != null) put("kcal100", u.kcal100)
+                    if (u.protein100 != null) put("protein100", u.protein100)
+                    if (u.carbs100 != null) put("carbs100", u.carbs100)
+                    if (u.fat100 != null) put("fat100", u.fat100)
                 })
             }
         })
@@ -178,6 +219,8 @@ object StateJson {
         put("steps", JSONArray(r.steps))
         put("own", r.own)
         if (r.photoUri != null) put("photoUri", r.photoUri)
+        if (r.manualKcalPerServing != null) put("manualKcal", r.manualKcalPerServing)
+        if (r.manualProteinPerServing != null) put("manualProtein", r.manualProteinPerServing)
     }
 
     fun decode(json: String): AppState {
@@ -201,7 +244,8 @@ object StateJson {
                             qty = it.optDouble("qty", 1.0),
                             unit = it.optString("unit", "buc"),
                             price = it.optDouble("price", 0.0),
-                            checked = it.optBoolean("checked", false)
+                            checked = it.optBoolean("checked", false),
+                            photoUri = if (it.has("photoUri")) it.optString("photoUri") else null
                         )
                     )
                 }
@@ -228,7 +272,8 @@ object StateJson {
                         category = f.optString("category", "Altele"),
                         qty = f.optDouble("qty", 1.0),
                         unit = f.optString("unit", "buc"),
-                        expiryMillis = if (f.has("expiry")) f.optLong("expiry") else null
+                        expiryMillis = if (f.has("expiry")) f.optLong("expiry") else null,
+                        photoUri = if (f.has("photoUri")) f.optString("photoUri") else null
                     )
                 )
             }
@@ -256,7 +301,8 @@ object StateJson {
                 dark = sObj.optBoolean("dark", false),
                 autoFridge = sObj.optBoolean("autoFridge", true),
                 lang = sObj.optString("lang", "RO"),
-                premiumTest = sObj.optBoolean("premiumTest", false)
+                premiumTest = sObj.optBoolean("premiumTest", false),
+                imperial = sObj.optBoolean("imperial", false)
             )
             val prices = mutableMapOf<String, Double>()
             val pObj = root.optJSONObject("priceMemory")
@@ -283,10 +329,32 @@ object StateJson {
                     )
                 )
             }
+            val userProducts = mutableListOf<UserProduct>()
+            val userArr = root.optJSONArray("userProducts") ?: JSONArray()
+            for (i in 0 until userArr.length()) {
+                val u = userArr.getJSONObject(i)
+                val uname = u.optString("name")
+                if (uname.isNotBlank()) userProducts.add(
+                    UserProduct(
+                        id = u.optString("id", newId()),
+                        name = uname,
+                        emoji = u.optString("emoji", "🛒"),
+                        category = u.optString("category", "Altele"),
+                        unit = u.optString("unit", "buc"),
+                        price = u.optDouble("price", 0.0),
+                        photoUri = if (u.has("photoUri")) u.optString("photoUri") else null,
+                        gramsPerUnit = u.optDouble("gramsPerUnit", 0.0),
+                        kcal100 = if (u.has("kcal100")) u.optDouble("kcal100") else null,
+                        protein100 = if (u.has("protein100")) u.optDouble("protein100") else null,
+                        carbs100 = if (u.has("carbs100")) u.optDouble("carbs100") else null,
+                        fat100 = if (u.has("fat100")) u.optDouble("fat100") else null
+                    )
+                )
+            }
             AppState(
                 lists = lists, fridge = fridge, ownRecipes = own, favorites = favs,
                 weekly = weekly, settings = settings, priceMemory = prices,
-                barcodes = barcodes,
+                barcodes = barcodes, userProducts = userProducts,
                 seeded = root.optBoolean("seeded", false)
             )
         } catch (e: Exception) {
@@ -322,7 +390,9 @@ object StateJson {
             difficulty = r.optString("difficulty", "Ușor"),
             tags = tags, ingredients = ings, steps = steps,
             own = r.optBoolean("own", true),
-            photoUri = if (r.has("photoUri")) r.optString("photoUri") else null
+            photoUri = if (r.has("photoUri")) r.optString("photoUri") else null,
+            manualKcalPerServing = if (r.has("manualKcal")) r.optDouble("manualKcal") else null,
+            manualProteinPerServing = if (r.has("manualProtein")) r.optDouble("manualProtein") else null
         )
     }
 }

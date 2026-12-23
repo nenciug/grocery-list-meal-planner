@@ -80,7 +80,8 @@ fun App(store: AppStore, billing: BillingManager) {
                 )
                 Tab.FRIDGE -> FridgeScreen(
                     state = state,
-                    onUpdate = store::update
+                    onUpdate = store::update,
+                    onShowMenus = { tab = Tab.MENUS }
                 )
                 Tab.MENUS -> MenusScreen(
                     state = state,

@@ -53,12 +53,15 @@ object ReceiptParser {
         "data", "ora", "adresa", "telefon", "www", "http", "client", "fidelitate"
     )
 
-    fun parse(rawText: String): ReceiptResult {
+    fun parse(rawText: String, extraProducts: List<CatalogProduct> = emptyList()): ReceiptResult {
         val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        return parseLines(lines)
+        return parseLines(lines, extraProducts)
     }
 
-    fun parseLines(lines: List<String>): ReceiptResult {
+    fun parseLines(
+        lines: List<String>,
+        extraProducts: List<CatalogProduct> = emptyList()
+    ): ReceiptResult {
         val items = mutableListOf<ReceiptItem>()
         var receiptTotal: Double? = null
         var pendingName: String? = null
@@ -99,7 +102,7 @@ object ReceiptParser {
                     else -> namePart
                 }
                 if (name.length >= 2 && unitPrice > 0 && qty > 0) {
-                    items.add(makeItem(name, qty, unitFromQty, unitPrice))
+                    items.add(makeItem(name, qty, unitFromQty, unitPrice, extraProducts))
                 }
                 pendingName = null
                 continue
@@ -117,7 +120,7 @@ object ReceiptParser {
                     else -> namePart
                 }
                 if (name.length >= 2 && lineTotal > 0) {
-                    items.add(makeItem(name, 1.0, null, lineTotal))
+                    items.add(makeItem(name, 1.0, null, lineTotal, extraProducts))
                 }
                 pendingName = null
                 continue
@@ -168,8 +171,11 @@ object ReceiptParser {
         return name.trim()
     }
 
-    private fun makeItem(rawName: String, qty: Double, unitHint: String?, unitPrice: Double): ReceiptItem {
-        val match = matchCatalog(rawName)
+    private fun makeItem(
+        rawName: String, qty: Double, unitHint: String?, unitPrice: Double,
+        extraProducts: List<CatalogProduct> = emptyList()
+    ): ReceiptItem {
+        val match = matchCatalog(rawName, extraProducts)
         val unit = unitHint ?: match?.unit ?: "buc"
         return if (match != null) {
             ReceiptItem(
@@ -208,29 +214,23 @@ object ReceiptParser {
      * Potrivire cu catalogul: normalizare (fara diacritice), apoi scor pe cuvinte.
      * Cere cel putin un cuvant semnificativ comun sau includere directa.
      */
-    fun matchCatalog(rawName: String): CatalogProduct? {
+    fun matchCatalog(
+        rawName: String,
+        extraProducts: List<CatalogProduct> = emptyList()
+    ): CatalogProduct? {
         val norm = normalizeName(cleanName(rawName))
         if (norm.length < 3) return null
         val tokens = norm.split(" ").filter { it.length >= 3 }
         var best: CatalogProduct? = null
         var bestScore = 0.0
-        for (product in CATALOG) {
-            val pNorm = normalizeName(product.name)
-            val score = when {
-                norm == pNorm -> 100.0
-                norm.contains(pNorm) -> 80.0 + pNorm.length
-                pNorm.contains(norm) -> 70.0 + norm.length
-                else -> {
-                    val pTokens = pNorm.split(" ").filter { it.length >= 3 }
-                    if (pTokens.isEmpty() || tokens.isEmpty()) 0.0
-                    else {
-                        val common = pTokens.count { pt ->
-                            tokens.any { t -> t == pt || t.startsWith(pt) || pt.startsWith(t) }
-                        }
-                        if (common == 0) 0.0
-                        else common.toDouble() / pTokens.size * 60.0
-                    }
-                }
+        // Produsele proprii ale utilizatorului au prioritate, apoi catalogul inclus.
+        for (product in extraProducts + CATALOG) {
+            val names = listOf(product.name, product.nameEn).filter { it.isNotBlank() }
+            var score = 0.0
+            for (candidateName in names) {
+                val pNorm = normalizeName(candidateName)
+                val candidateScore = scoreMatch(norm, tokens, pNorm)
+                if (candidateScore > score) score = candidateScore
             }
             if (score > bestScore) {
                 bestScore = score
@@ -238,6 +238,25 @@ object ReceiptParser {
             }
         }
         return if (bestScore >= 45.0) best else null
+    }
+
+    private fun scoreMatch(norm: String, tokens: List<String>, pNorm: String): Double {
+        return when {
+            norm == pNorm -> 100.0
+            norm.contains(pNorm) -> 80.0 + pNorm.length
+            pNorm.contains(norm) -> 70.0 + norm.length
+            else -> {
+                val pTokens = pNorm.split(" ").filter { it.length >= 3 }
+                if (pTokens.isEmpty() || tokens.isEmpty()) 0.0
+                else {
+                    val common = pTokens.count { pt ->
+                        tokens.any { t -> t == pt || t.startsWith(pt) || pt.startsWith(t) }
+                    }
+                    if (common == 0) 0.0
+                    else common.toDouble() / pTokens.size * 60.0
+                }
+            }
+        }
     }
 
     private fun mergeDuplicates(items: List<ReceiptItem>): List<ReceiptItem> {

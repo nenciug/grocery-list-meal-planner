@@ -35,7 +35,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gabriel.grocerymealplanner.model.displayQty
 import com.gabriel.grocerymealplanner.model.formatQty
+import com.gabriel.grocerymealplanner.model.qtyStep
+import com.gabriel.grocerymealplanner.model.unitLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -77,20 +80,44 @@ fun EmojiTile(emoji: String, seed: String, size: Int = 52) {
     }
 }
 
+/**
+ * Pictograma produsului: poza utilizatorului daca exista, altfel emoji pe fundal colorat
+ * (emoji-ul vine din produs sau din categoria lui, consistent in toata aplicatia).
+ */
 @Composable
-fun QtyStepper(qty: Double, unit: String, onChange: (Double) -> Unit) {
-    val step = when (unit) {
-        "kg", "l" -> 0.5
-        "g", "ml" -> 100.0
-        else -> 1.0
+fun ProductTile(emoji: String, seed: String, photoUri: String?, size: Int = 52) {
+    if (photoUri != null) {
+        Box(
+            modifier = Modifier
+                .size(size.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(tileColor(seed)),
+            contentAlignment = Alignment.Center
+        ) {
+            PhotoImage(uriString = photoUri)
+        }
+    } else {
+        EmojiTile(emoji = emoji, seed = seed, size = size)
     }
+}
+
+@Composable
+fun QtyStepper(
+    qty: Double,
+    unit: String,
+    onChange: (Double) -> Unit,
+    lang: String = "RO",
+    imperial: Boolean = false
+) {
+    val step = qtyStep(unit, imperial)
+    val (shownQty, shownUnit) = displayQty(qty, unit, imperial)
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onChange((qty - step).coerceAtLeast(0.0)) }, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Filled.Remove, contentDescription = "Scade cantitatea")
             }
             Text(
-                text = "${formatQty(qty)} $unit",
+                text = "${formatQty(kotlin.math.round(shownQty * 100) / 100)} ${unitLabel(shownUnit, lang, imperial)}",
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 2.dp)
             )
@@ -170,7 +197,7 @@ fun PhotoImage(uriString: String) {
     if (bmp != null) {
         Image(
             bitmap = bmp.asImageBitmap(),
-            contentDescription = "Poză rețetă",
+            contentDescription = "Poză",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -72,12 +74,18 @@ import androidx.compose.ui.unit.dp
 import com.gabriel.grocerymealplanner.data.CATEGORIES
 import com.gabriel.grocerymealplanner.data.CatalogProduct
 import com.gabriel.grocerymealplanner.data.categoryEmoji
-import com.gabriel.grocerymealplanner.data.searchCatalog
+import com.gabriel.grocerymealplanner.data.findProduct
+import com.gabriel.grocerymealplanner.data.searchAllProducts
+import com.gabriel.grocerymealplanner.data.upsertUserProduct
+import com.gabriel.grocerymealplanner.data.userProductPhoto
 import com.gabriel.grocerymealplanner.model.AppState
 import com.gabriel.grocerymealplanner.model.ShopItem
 import com.gabriel.grocerymealplanner.model.ShopList
 import com.gabriel.grocerymealplanner.model.UNITS
+import com.gabriel.grocerymealplanner.model.UserProduct
+import com.gabriel.grocerymealplanner.model.catalogPriceIn
 import com.gabriel.grocerymealplanner.model.formatMoney
+import com.gabriel.grocerymealplanner.model.unitLabel
 import com.gabriel.grocerymealplanner.model.formatQty
 import com.gabriel.grocerymealplanner.model.listShareText
 import com.gabriel.grocerymealplanner.model.newId
@@ -96,6 +104,7 @@ fun ListsScreen(
 ) {
     val context = LocalContext.current
     val s = strings(state.settings.lang)
+    val lang = state.settings.lang
     val currency = state.settings.currency
     var selectedId by remember { mutableStateOf<String?>(null) }
     val active = state.activeLists
@@ -112,16 +121,16 @@ fun ListsScreen(
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, list.name)
-            putExtra(Intent.EXTRA_TEXT, listShareText(list, currency))
+            putExtra(Intent.EXTRA_TEXT, listShareText(list, currency, lang))
         }
-        context.startActivity(Intent.createChooser(intent, "Partajează lista"))
+        context.startActivity(Intent.createChooser(intent, tr(lang, "Partajează lista", "Share list")))
     }
 
     Scaffold(
         floatingActionButton = {
             if (current != null) {
                 FloatingActionButton(onClick = { showAddSheet = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Adaugă produs")
+                    Icon(Icons.Filled.Add, contentDescription = tr(lang, "Adaugă produs", "Add product"))
                 }
             }
         }
@@ -138,25 +147,25 @@ fun ListsScreen(
                 Spacer(Modifier.weight(1f))
                 if (current != null) {
                     IconButton(onClick = { shareList(current) }) {
-                        Icon(Icons.Filled.Share, contentDescription = "Partajează lista")
+                        Icon(Icons.Filled.Share, contentDescription = tr(lang, "Partajează lista", "Share list"))
                     }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Opțiuni listă")
+                            Icon(Icons.Filled.MoreVert, contentDescription = tr(lang, "Opțiuni listă", "List options"))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Redenumește") },
+                                text = { Text(tr(lang, "Redenumește", "Rename")) },
                                 leadingIcon = { Icon(Icons.Filled.Edit, null) },
                                 onClick = { menuOpen = false; showRename = true }
                             )
                             DropdownMenuItem(
-                                text = { Text("Setează buget") },
+                                text = { Text(tr(lang, "Setează buget", "Set budget")) },
                                 leadingIcon = { Icon(Icons.Filled.Edit, null) },
                                 onClick = { menuOpen = false; showBudget = true }
                             )
                             DropdownMenuItem(
-                                text = { Text("Duplică lista") },
+                                text = { Text(tr(lang, "Duplică lista", "Duplicate list")) },
                                 leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
                                 onClick = {
                                     menuOpen = false
@@ -164,7 +173,7 @@ fun ListsScreen(
                                     else onUpdate { st ->
                                         val copy = current.copy(
                                             id = newId(),
-                                            name = current.name + " (copie)",
+                                            name = current.name + tr(lang, " (copie)", " (copy)"),
                                             items = current.items.map { it.copy(id = newId(), checked = false) },
                                             createdAt = System.currentTimeMillis(),
                                             archivedAt = null
@@ -174,7 +183,7 @@ fun ListsScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Finalizează și arhivează") },
+                                text = { Text(tr(lang, "Finalizează și arhivează", "Finish and archive")) },
                                 leadingIcon = { Icon(Icons.Filled.Archive, null) },
                                 onClick = {
                                     menuOpen = false
@@ -189,7 +198,7 @@ fun ListsScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Șterge lista") },
+                                text = { Text(tr(lang, "Șterge lista", "Delete list")) },
                                 leadingIcon = { Icon(Icons.Filled.Delete, null) },
                                 onClick = {
                                     menuOpen = false
@@ -218,7 +227,7 @@ fun ListsScreen(
                             if (!isPremium && active.size >= FREE_MAX_LISTS) onPremiumNeeded()
                             else showNewList = true
                         },
-                        label = { Text("+ Listă nouă") }
+                        label = { Text(tr(lang, "+ Listă nouă", "+ New list")) }
                     )
                 }
             }
@@ -231,18 +240,18 @@ fun ListsScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🧺", style = MaterialTheme.typography.displayMedium)
                         Spacer(Modifier.height(8.dp))
-                        Text("Nicio listă activă. Creează prima listă!")
+                        Text(tr(lang, "Nicio listă activă. Creează prima listă!", "No active list. Create your first list!"))
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = { showNewList = true }) { Text("Listă nouă") }
+                        Button(onClick = { showNewList = true }) { Text(tr(lang, "Listă nouă", "New list")) }
                     }
                 }
             } else {
-                TotalsCard(current, currency, s) { showBudget = true }
+                TotalsCard(current, currency, s, lang) { showBudget = true }
                 Spacer(Modifier.height(12.dp))
 
                 if (current.items.isEmpty()) {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        Text("Lista e goală. Apasă + ca să adaugi produse.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr(lang, "Lista e goală. Apasă + ca să adaugi produse.", "The list is empty. Tap + to add products."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -259,7 +268,7 @@ fun ListsScreen(
                                 modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
                             ) {
                                 Text(
-                                    "${categoryEmoji(category)} $category",
+                                    "${categoryEmoji(category)} ${categoryLabel(category, lang)}",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Spacer(Modifier.weight(1f))
@@ -274,6 +283,12 @@ fun ListsScreen(
                             ShopItemRow(
                                 item = item,
                                 currency = currency,
+                                lang = lang,
+                                imperial = state.settings.imperial,
+                                photoUri = item.photoUri
+                                    ?: userProductPhoto(item.name, state.userProducts),
+                                displayName = findProduct(item.name, state.userProducts)
+                                    ?.displayName(lang) ?: item.name,
                                 onToggle = {
                                     onUpdate { st -> toggleItemChecked(st, current.id, item.id) }
                                 },
@@ -310,17 +325,34 @@ fun ListsScreen(
         AddProductSheet(
             state = state,
             onDismiss = { showAddSheet = false },
-            onAdd = { shopItem ->
+            onAdd = { shopItem, saveAsOwn ->
                 onUpdate { st ->
                     val priceMemory =
                         if (shopItem.price > 0) st.priceMemory + (normalizeName(shopItem.name) to shopItem.price)
                         else st.priceMemory
-                    st.copy(
+                    var next = st.copy(
                         priceMemory = priceMemory,
                         lists = st.lists.map { l ->
                             if (l.id == current.id) l.copy(items = l.items + shopItem) else l
                         }
                     )
+                    if (saveAsOwn) {
+                        next = next.copy(
+                            userProducts = upsertUserProduct(
+                                next.userProducts,
+                                UserProduct(
+                                    id = newId(),
+                                    name = shopItem.name,
+                                    emoji = shopItem.emoji,
+                                    category = shopItem.category,
+                                    unit = shopItem.unit,
+                                    price = shopItem.price,
+                                    photoUri = shopItem.photoUri
+                                )
+                            )
+                        )
+                    }
+                    next
                 }
             }
         )
@@ -331,6 +363,7 @@ fun ListsScreen(
             EditItemDialog(
                 item = item,
                 currency = currency,
+                lang = lang,
                 onDismiss = { editingItem = null },
                 onSave = { updated ->
                     onUpdate { st ->
@@ -363,10 +396,11 @@ fun ListsScreen(
 
     if (showNewList) {
         TextInputDialog(
-            title = "Listă nouă",
-            label = "Numele listei (ex. Kaufland, Lidl, Acasă)",
+            title = tr(lang, "Listă nouă", "New list"),
+            label = tr(lang, "Numele listei (ex. Kaufland, Lidl, Acasă)", "List name (e.g. Supermarket, Home)"),
             initial = "",
             onDismiss = { showNewList = false },
+            lang = lang,
             onConfirm = { name ->
                 if (name.isNotBlank()) {
                     val newList = ShopList(name = name.trim())
@@ -380,10 +414,11 @@ fun ListsScreen(
 
     if (showRename && current != null) {
         TextInputDialog(
-            title = "Redenumește lista",
-            label = "Nume nou",
+            title = tr(lang, "Redenumește lista", "Rename list"),
+            label = tr(lang, "Nume nou", "New name"),
             initial = current.name,
             onDismiss = { showRename = false },
+            lang = lang,
             onConfirm = { name ->
                 if (name.isNotBlank()) onUpdate { st ->
                     st.copy(lists = st.lists.map {
@@ -397,10 +432,11 @@ fun ListsScreen(
 
     if (showBudget && current != null) {
         NumberInputDialog(
-            title = "Buget listă",
-            label = "Buget (${currency}) — 0 = fără buget",
+            title = tr(lang, "Buget listă", "List budget"),
+            label = tr(lang, "Buget (${currency}) — 0 = fără buget", "Budget (${currency}) — 0 = no budget"),
             initial = if (current.budget > 0) formatQty(current.budget) else "",
             onDismiss = { showBudget = false },
+            lang = lang,
             onConfirm = { value ->
                 onUpdate { st ->
                     st.copy(lists = st.lists.map {
@@ -414,7 +450,7 @@ fun ListsScreen(
 }
 
 @Composable
-private fun TotalsCard(list: ShopList, currency: String, s: Strings, onBudgetClick: () -> Unit) {
+private fun TotalsCard(list: ShopList, currency: String, s: Strings, lang: String, onBudgetClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -434,7 +470,7 @@ private fun TotalsCard(list: ShopList, currency: String, s: Strings, onBudgetCli
                     Text("✓ ${s.bought}: ${formatMoney(list.totalChecked, currency)}", fontWeight = FontWeight.SemiBold)
                     Text("◷ ${s.remaining}: ${formatMoney(list.totalUnchecked, currency)}")
                     val done = list.items.count { it.checked }
-                    Text("$done / ${list.items.size} produse", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("$done / ${list.items.size} " + tr(lang, "produse", "products"), color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
             if (list.budget > 0) {
@@ -457,8 +493,8 @@ private fun TotalsCard(list: ShopList, currency: String, s: Strings, onBudgetCli
                     Spacer(Modifier.weight(1f))
                     val left = list.budget - list.totalChecked
                     Text(
-                        if (left >= 0) "Mai ai ${formatMoney(left, currency)}"
-                        else "Depășit cu ${formatMoney(-left, currency)}",
+                        if (left >= 0) tr(lang, "Mai ai ", "You have ") + formatMoney(left, currency) + tr(lang, "", " left")
+                        else tr(lang, "Depășit cu ", "Over by ") + formatMoney(-left, currency),
                         fontWeight = FontWeight.SemiBold,
                         color = if (left >= 0) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.error
@@ -466,7 +502,7 @@ private fun TotalsCard(list: ShopList, currency: String, s: Strings, onBudgetCli
                 }
             } else {
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onBudgetClick) { Text("Setează un buget pentru listă") }
+                TextButton(onClick = onBudgetClick) { Text(tr(lang, "Setează un buget pentru listă", "Set a budget for this list")) }
             }
         }
     }
@@ -477,6 +513,10 @@ private fun TotalsCard(list: ShopList, currency: String, s: Strings, onBudgetCli
 private fun ShopItemRow(
     item: ShopItem,
     currency: String,
+    lang: String,
+    imperial: Boolean,
+    photoUri: String?,
+    displayName: String,
     onToggle: () -> Unit,
     onQtyChange: (Double) -> Unit,
     onEdit: () -> Unit,
@@ -501,7 +541,7 @@ private fun ShopItemRow(
                     .padding(end = 20.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = "Șterge", tint = MaterialTheme.colorScheme.error)
+                Icon(Icons.Filled.Delete, contentDescription = tr(lang, "Șterge", "Delete"), tint = MaterialTheme.colorScheme.error)
             }
         }
     ) {
@@ -519,11 +559,11 @@ private fun ShopItemRow(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
             ) {
                 Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
-                EmojiTile(item.emoji, item.name, size = 48)
+                ProductTile(item.emoji, item.name, photoUri, size = 48)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).clickable { onEdit() }) {
                     Text(
-                        item.name,
+                        displayName,
                         style = MaterialTheme.typography.titleMedium,
                         textDecoration = if (item.checked) TextDecoration.LineThrough else null,
                         color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant
@@ -531,13 +571,13 @@ private fun ShopItemRow(
                     )
                     Text(
                         if (item.price > 0)
-                            "${formatMoney(item.price, currency)} / ${item.unit} · total ${formatMoney(item.lineTotal, currency)}"
-                        else "Apasă pentru preț",
+                            "${formatMoney(item.price, currency)} / ${unitLabel(item.unit, lang, false)} · total ${formatMoney(item.lineTotal, currency)}"
+                        else tr(lang, "Apasă pentru preț", "Tap to set price"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                QtyStepper(qty = item.qty, unit = item.unit, onChange = onQtyChange)
+                QtyStepper(qty = item.qty, unit = item.unit, onChange = onQtyChange, lang = lang, imperial = imperial)
             }
         }
     }
@@ -548,8 +588,9 @@ private fun ShopItemRow(
 private fun AddProductSheet(
     state: AppState,
     onDismiss: () -> Unit,
-    onAdd: (ShopItem) -> Unit
+    onAdd: (ShopItem, Boolean) -> Unit
 ) {
+    val lang = state.settings.lang
     val currency = state.settings.currency
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CatalogProduct?>(null) }
@@ -558,6 +599,7 @@ private fun AddProductSheet(
     var priceText by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("buc") }
     var category by remember { mutableStateOf("Altele") }
+    var photoUri by remember { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun pick(product: CatalogProduct) {
@@ -565,47 +607,86 @@ private fun AddProductSheet(
         customName = product.name
         unit = product.unit
         category = product.category
+        photoUri = userProductPhoto(product.name, state.userProducts)
         val remembered = state.priceMemory[normalizeName(product.name)]
-        priceText = formatQty(remembered ?: product.priceRon)
+        // Pretul din catalog e orientativ in RON; il convertim aproximativ in moneda aleasa.
+        // Produsele proprii au pretul deja in moneda utilizatorului.
+        val isOwn = product.subcategory == "Produsele mele"
+        val guide = if (isOwn) product.priceRon else catalogPriceIn(product.priceRon, currency)
+        priceText = formatQty(remembered ?: guide)
         qtyText = "1"
+        query = ""
+    }
+
+    val suggestions = remember(query, state.userProducts) {
+        if (query.isBlank()) searchAllProducts("", state.userProducts).take(30)
+        else searchAllProducts(query, state.userProducts).take(12)
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text("Adaugă produs", style = MaterialTheme.typography.titleLarge)
+        Column(
+            Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                tr(lang, "Adaugă produs", "Add product"),
+                style = MaterialTheme.typography.titleLarge
+            )
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("Caută în catalog") },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(searchCatalog(query).take(30), key = { it.name }) { product ->
-                    FilterChip(
-                        selected = selected?.name == product.name,
-                        onClick = { pick(product) },
-                        label = { Text("${product.emoji} ${product.name}") }
-                    )
+            ProductSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                suggestions = suggestions,
+                lang = lang,
+                currency = currency,
+                userProducts = state.userProducts,
+                onPick = { pick(it) },
+                onCreateOwn = { newName ->
+                    selected = null
+                    customName = newName
+                    photoUri = null
+                    query = ""
                 }
-            }
-            Spacer(Modifier.height(14.dp))
-            OutlinedTextField(
-                value = customName,
-                onValueChange = { customName = it },
-                label = { Text("Nume produs") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProductTile(
+                    emoji = selected?.takeIf {
+                        normalizeName(it.name) == normalizeName(customName)
+                    }?.emoji ?: categoryEmoji(category),
+                    seed = customName.ifBlank { category },
+                    photoUri = photoUri,
+                    size = 48
+                )
+                Spacer(Modifier.width(10.dp))
+                OutlinedTextField(
+                    value = customName,
+                    onValueChange = { customName = it },
+                    label = { Text(tr(lang, "Nume produs", "Product name")) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (customName.isNotBlank() &&
+                findProduct(customName, state.userProducts) == null
+            ) {
+                Text(
+                    tr(
+                        lang,
+                        "Produs nou: îl salvăm și în „Produsele mele”, cu pictograma categoriei, ca să-l găsești ușor data viitoare.",
+                        "New product: we also save it in “My products”, with the category icon, so you find it easily next time."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = qtyText,
                     onValueChange = { qtyText = it },
-                    label = { Text("Cantitate") },
+                    label = { Text(tr(lang, "Cantitate", "Quantity")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -613,27 +694,30 @@ private fun AddProductSheet(
                 OutlinedTextField(
                     value = priceText,
                     onValueChange = { priceText = it },
-                    label = { Text("Preț / unitate ($currency)") },
+                    label = { Text(tr(lang, "Preț / unitate ($currency)", "Price / unit ($currency)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Text("Unitate", style = MaterialTheme.typography.labelLarge)
+            Text(tr(lang, "Unitate", "Unit"), style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(UNITS) { u ->
-                    FilterChip(selected = unit == u, onClick = { unit = u }, label = { Text(u) })
+                items(UNITS, key = { it }) { u ->
+                    FilterChip(
+                        selected = unit == u, onClick = { unit = u },
+                        label = { Text(unitLabel(u, lang, false)) }
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Categorie", style = MaterialTheme.typography.labelLarge)
+            Text(tr(lang, "Categorie", "Category"), style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(CATEGORIES) { c ->
+                items(CATEGORIES, key = { it }) { c ->
                     FilterChip(
                         selected = category == c,
                         onClick = { category = c },
-                        label = { Text("${categoryEmoji(c)} $c") }
+                        label = { Text("${categoryEmoji(c)} ${categoryLabel(c, lang)}") }
                     )
                 }
             }
@@ -642,26 +726,31 @@ private fun AddProductSheet(
                 onClick = {
                     val name = customName.trim()
                     if (name.isNotEmpty()) {
+                        val saveAsOwn = findProduct(name, state.userProducts) == null
                         onAdd(
                             ShopItem(
                                 name = name,
-                                emoji = selected?.takeIf { normalizeName(it.name) == normalizeName(name) }?.emoji
-                                    ?: categoryEmoji(category),
+                                emoji = selected?.takeIf {
+                                    normalizeName(it.name) == normalizeName(name)
+                                }?.emoji ?: categoryEmoji(category),
                                 category = category,
                                 qty = parseDecimal(qtyText) ?: 1.0,
                                 unit = unit,
-                                price = parseDecimal(priceText) ?: 0.0
-                            )
+                                price = parseDecimal(priceText) ?: 0.0,
+                                photoUri = photoUri
+                            ),
+                            saveAsOwn
                         )
                         onDismiss()
                     }
                 },
+                enabled = customName.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Filled.Check, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Adaugă în listă")
+                Text(tr(lang, "Adaugă în listă", "Add to list"))
             }
         }
     }
@@ -671,6 +760,7 @@ private fun AddProductSheet(
 private fun EditItemDialog(
     item: ShopItem,
     currency: String,
+    lang: String,
     onDismiss: () -> Unit,
     onSave: (ShopItem) -> Unit,
     onDelete: () -> Unit
@@ -683,33 +773,33 @@ private fun EditItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Editează produsul") },
+        title = { Text(tr(lang, "Editează produsul", "Edit product")) },
         text = {
             Column {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
-                    label = { Text("Nume") }, singleLine = true,
+                    label = { Text(tr(lang, "Nume", "Name")) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = qtyText, onValueChange = { qtyText = it },
-                        label = { Text("Cantitate") },
+                        label = { Text(tr(lang, "Cantitate", "Quantity")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true, modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = priceText, onValueChange = { priceText = it },
-                        label = { Text("Preț ($currency)") },
+                        label = { Text(tr(lang, "Preț ($currency)", "Price ($currency)")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true, modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(UNITS) { u ->
-                        FilterChip(selected = unit == u, onClick = { unit = u }, label = { Text(u) })
+                    items(UNITS, key = { it }) { u ->
+                        FilterChip(selected = unit == u, onClick = { unit = u }, label = { Text(unitLabel(u, lang, false)) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -717,7 +807,7 @@ private fun EditItemDialog(
                     items(CATEGORIES) { c ->
                         FilterChip(
                             selected = category == c, onClick = { category = c },
-                            label = { Text("${categoryEmoji(c)} $c") }
+                            label = { Text("${categoryEmoji(c)} ${categoryLabel(c, lang)}") }
                         )
                     }
                 }
@@ -725,7 +815,7 @@ private fun EditItemDialog(
                 OutlinedButton(onClick = onDelete) {
                     Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.width(6.dp))
-                    Text("Șterge produsul", color = MaterialTheme.colorScheme.error)
+                    Text(tr(lang, "Șterge produsul", "Delete product"), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -740,16 +830,16 @@ private fun EditItemDialog(
                         category = category
                     )
                 )
-            }) { Text("Salvează") }
+            }) { Text(tr(lang, "Salvează", "Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anulează") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "Anulează", "Cancel")) } }
     )
 }
 
 @Composable
 fun TextInputDialog(
     title: String, label: String, initial: String,
-    onDismiss: () -> Unit, onConfirm: (String) -> Unit
+    onDismiss: () -> Unit, lang: String = "RO", onConfirm: (String) -> Unit
 ) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
@@ -763,14 +853,14 @@ fun TextInputDialog(
             )
         },
         confirmButton = { Button(onClick = { onConfirm(text) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anulează") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "Anulează", "Cancel")) } }
     )
 }
 
 @Composable
 fun NumberInputDialog(
     title: String, label: String, initial: String,
-    onDismiss: () -> Unit, onConfirm: (Double) -> Unit
+    onDismiss: () -> Unit, lang: String = "RO", onConfirm: (Double) -> Unit
 ) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
@@ -785,7 +875,7 @@ fun NumberInputDialog(
             )
         },
         confirmButton = { Button(onClick = { onConfirm(parseDecimal(text) ?: 0.0) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anulează") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "Anulează", "Cancel")) } }
     )
 }
 

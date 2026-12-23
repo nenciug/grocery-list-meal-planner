@@ -56,7 +56,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.gabriel.grocerymealplanner.data.CATEGORIES
 import com.gabriel.grocerymealplanner.data.categoryEmoji
-import com.gabriel.grocerymealplanner.data.searchCatalog
+import com.gabriel.grocerymealplanner.data.searchAllProducts
+import com.gabriel.grocerymealplanner.data.toCatalogProduct
+import com.gabriel.grocerymealplanner.data.userProductPhoto
 import com.gabriel.grocerymealplanner.model.AppState
 import com.gabriel.grocerymealplanner.model.BarcodeProduct
 import com.gabriel.grocerymealplanner.model.FridgeItem
@@ -67,7 +69,9 @@ import com.gabriel.grocerymealplanner.model.addToFridge
 import com.gabriel.grocerymealplanner.model.formatMoney
 import com.gabriel.grocerymealplanner.model.formatQty
 import com.gabriel.grocerymealplanner.model.newId
+import com.gabriel.grocerymealplanner.model.catalogPriceIn
 import com.gabriel.grocerymealplanner.model.normalizeName
+import com.gabriel.grocerymealplanner.model.unitLabel
 import com.gabriel.grocerymealplanner.scan.ReceiptItem
 import com.gabriel.grocerymealplanner.scan.ScanEngine
 import java.io.File
@@ -121,6 +125,7 @@ fun ScanActions(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currency = state.settings.currency
+    val lang = state.settings.lang
 
     var mode by remember { mutableStateOf(ScanMode.RECEIPT) }
     var showSource by remember { mutableStateOf(false) }
@@ -140,10 +145,12 @@ fun ScanActions(
             try {
                 when (mode) {
                     ScanMode.RECEIPT -> {
-                        val result = ScanEngine.scanReceipt(context, uri)
+                        val result = ScanEngine.scanReceipt(
+                            context, uri,
+                            state.userProducts.map { it.toCatalogProduct() }
+                        )
                         if (result.items.isEmpty()) {
-                            message = "Nu am găsit produse pe bon. Încearcă o poză mai clară, " +
-                                "cu tot bonul în cadru și lumină bună."
+                            message = tr(lang, "Nu am găsit produse pe bon. Încearcă o poză mai clară, cu tot bonul în cadru și lumină bună.", "I found no products on the receipt. Try a clearer photo, with the whole receipt in frame and good light.")
                         } else {
                             receiptDrafts = result.items.map { it.toDraft() }
                             receiptTotal = result.receiptTotal
@@ -153,16 +160,14 @@ fun ScanActions(
                     ScanMode.BARCODE -> {
                         val code = ScanEngine.scanBarcode(context, uri)
                         if (code.isNullOrBlank()) {
-                            message = "Nu am găsit niciun cod de bare în poză. " +
-                                "Apropie camera de cod și încearcă din nou."
+                            message = tr(lang, "Nu am găsit niciun cod de bare în poză. Apropie camera de cod și încearcă din nou.", "I found no barcode in the photo. Move closer to the code and try again.")
                         } else {
                             barcodeCode = code
                         }
                     }
                 }
             } catch (e: Exception) {
-                message = "Scanarea nu a reușit pe telefonul acesta. " +
-                    "Poți adăuga produsele manual, ca până acum."
+                message = tr(lang, "Scanarea nu a reușit pe telefonul acesta. Poți adăuga produsele manual, ca până acum.", "Scanning failed on this phone. You can add products manually, as before.")
             } finally {
                 processing = false
             }
@@ -190,7 +195,7 @@ fun ScanActions(
             cameraUri = uri
             cameraLauncher.launch(uri)
         } catch (e: Exception) {
-            message = "Camera nu a putut fi deschisă. Poți alege o poză din galerie."
+            message = tr(lang, "Camera nu a putut fi deschisă. Poți alege o poză din galerie.", "The camera could not be opened. You can pick a photo from the gallery.")
             showSource = true
         }
     }
@@ -200,8 +205,7 @@ fun ScanActions(
     ) { granted ->
         if (granted) launchCamera()
         else {
-            message = "Fără permisiunea de cameră nu pot fotografia, " +
-                "dar poți alege o poză din galerie."
+            message = tr(lang, "Fără permisiunea de cameră nu pot fotografia, dar poți alege o poză din galerie.", "Without camera permission I cannot take a photo, but you can pick one from the gallery.")
             showSource = true
         }
     }
@@ -226,7 +230,7 @@ fun ScanActions(
             ) {
                 Icon(Icons.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Scanează bonul")
+                Text(tr(lang, "Scanează bonul", "Scan receipt"))
             }
             OutlinedButton(
                 onClick = { mode = ScanMode.BARCODE; showSource = true },
@@ -235,11 +239,11 @@ fun ScanActions(
             ) {
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Cod de bare")
+                Text(tr(lang, "Cod de bare", "Barcode"))
             }
         }
         Text(
-            "Scanare gratuită, pe telefonul tău — poza nu pleacă nicăieri.",
+            tr(lang, "Scanare gratuită, pe telefonul tău — poza nu pleacă nicăieri.", "Free scanning, on your phone — the photo goes nowhere."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp)
@@ -250,23 +254,21 @@ fun ScanActions(
         AlertDialog(
             onDismissRequest = { showSource = false },
             title = {
-                Text(if (mode == ScanMode.RECEIPT) "🧾 Scanează bonul" else "🏷️ Scanează codul de bare")
+                Text(if (mode == ScanMode.RECEIPT) tr(lang, "🧾 Scanează bonul", "🧾 Scan receipt") else tr(lang, "🏷️ Scanează codul de bare", "🏷️ Scan barcode"))
             },
             text = {
                 Text(
                     if (mode == ScanMode.RECEIPT)
-                        "Fotografiază bonul de cumpărături sau alege o poză din galerie. " +
-                            "Citesc produsele și prețurile direct pe telefon, apoi le verifici tu înainte de salvare."
+                        tr(lang, "Fotografiază bonul de cumpărături sau alege o poză din galerie. Citesc produsele și prețurile direct pe telefon, apoi le verifici tu înainte de salvare.", "Photograph the shopping receipt or pick a photo from the gallery. I read products and prices right on your phone, then you check them before saving.")
                     else
-                        "Fotografiază codul de bare de pe produs sau alege o poză din galerie. " +
-                            "Codurile se învață pe telefonul tău, fără internet."
+                        tr(lang, "Fotografiază codul de bare de pe produs sau alege o poză din galerie. Codurile se învață pe telefonul tău, fără internet.", "Photograph the barcode on the product or pick a photo from the gallery. Codes are learned on your phone, without internet.")
                 )
             },
             confirmButton = {
                 Button(onClick = { chooseCamera() }) {
                     Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Cameră")
+                    Text(tr(lang, "Cameră", "Camera"))
                 }
             },
             dismissButton = {
@@ -279,9 +281,9 @@ fun ScanActions(
                     }) {
                         Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Galerie")
+                        Text(tr(lang, "Galerie", "Gallery"))
                     }
-                    TextButton(onClick = { showSource = false }) { Text("Renunță") }
+                    TextButton(onClick = { showSource = false }) { Text(tr(lang, "Renunță", "Cancel")) }
                 }
             }
         )
@@ -290,18 +292,17 @@ fun ScanActions(
     if (showPermissionExplain) {
         AlertDialog(
             onDismissRequest = { showPermissionExplain = false },
-            title = { Text("📷 Permisiune cameră") },
+            title = { Text(tr(lang, "📷 Permisiune cameră", "📷 Camera permission")) },
             text = {
                 Text(
-                    "Camera e folosită doar ca să fotografiezi bonul sau codul de bare. " +
-                        "Poza rămâne pe telefonul tău și e citită local, fără internet."
+                    tr(lang, "Camera e folosită doar ca să fotografiezi bonul sau codul de bare. Poza rămâne pe telefonul tău și e citită local, fără internet.", "The camera is only used to photograph the receipt or barcode. The photo stays on your phone and is read locally, without internet.")
                 )
             },
             confirmButton = {
                 Button(onClick = {
                     showPermissionExplain = false
                     permissionLauncher.launch(Manifest.permission.CAMERA)
-                }) { Text("Permite camera") }
+                }) { Text(tr(lang, "Permite camera", "Allow camera")) }
             },
             dismissButton = {
                 Row {
@@ -310,8 +311,8 @@ fun ScanActions(
                         galleryLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
-                    }) { Text("Folosesc galeria") }
-                    TextButton(onClick = { showPermissionExplain = false }) { Text("Renunță") }
+                    }) { Text(tr(lang, "Folosesc galeria", "Use gallery")) }
+                    TextButton(onClick = { showPermissionExplain = false }) { Text(tr(lang, "Renunță", "Cancel")) }
                 }
             }
         )
@@ -320,12 +321,12 @@ fun ScanActions(
     if (processing) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text(if (mode == ScanMode.RECEIPT) "Citesc bonul…" else "Caut codul de bare…") },
+            title = { Text(if (mode == ScanMode.RECEIPT) tr(lang, "Citesc bonul…", "Reading receipt…") else tr(lang, "Caut codul de bare…", "Looking for barcode…")) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(12.dp))
-                    Text("Se întâmplă pe telefonul tău, durează câteva secunde.")
+                    Text(tr(lang, "Se întâmplă pe telefonul tău, durează câteva secunde.", "It happens on your phone and takes a few seconds."))
                 }
             },
             confirmButton = { }
@@ -335,9 +336,9 @@ fun ScanActions(
     message?.let { msg ->
         AlertDialog(
             onDismissRequest = { message = null },
-            title = { Text("Scanare") },
+            title = { Text(tr(lang, "Scanare", "Scanning")) },
             text = { Text(msg) },
-            confirmButton = { Button(onClick = { message = null }) { Text("Am înțeles") } }
+            confirmButton = { Button(onClick = { message = null }) { Text(tr(lang, "Am înțeles", "Got it")) } }
         )
     }
 
@@ -346,6 +347,8 @@ fun ScanActions(
             drafts = receiptDrafts,
             receiptTotal = receiptTotal,
             currency = currency,
+            lang = lang,
+            userProducts = state.userProducts,
             onDraftsChange = { receiptDrafts = it },
             onDismiss = { showReceiptReview = false },
             onSave = { dest ->
@@ -354,7 +357,7 @@ fun ScanActions(
                 }
                 onUpdate { st -> saveReceipt(st, included, dest) }
                 showReceiptReview = false
-                message = "Am salvat ${included.size} produs(e) de pe bon. 🎉"
+                message = tr(lang, "Am salvat ${included.size} produs(e) de pe bon. 🎉", "I saved ${included.size} product(s) from the receipt. 🎉")
             }
         )
     }
@@ -368,7 +371,7 @@ fun ScanActions(
             onSave = { product, qty, dest, listId, learn ->
                 onUpdate { st -> saveBarcode(st, product, qty, dest, listId, learn) }
                 barcodeCode = null
-                message = "Am adăugat „${product.name}”. 🎉"
+                message = tr(lang, "Am adăugat „${product.name}”. 🎉", "I added “${product.name}”. 🎉")
             }
         )
     }
@@ -380,6 +383,8 @@ private fun ReceiptReviewDialog(
     drafts: List<DraftItem>,
     receiptTotal: Double?,
     currency: String,
+    lang: String,
+    userProducts: List<com.gabriel.grocerymealplanner.model.UserProduct>,
     onDraftsChange: (List<DraftItem>) -> Unit,
     onDismiss: () -> Unit,
     onSave: (ReceiptDest) -> Unit
@@ -390,12 +395,11 @@ private fun ReceiptReviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("🧾 Verifică bonul") },
+        title = { Text(tr(lang, "🧾 Verifică bonul", "🧾 Check the receipt")) },
         text = {
             Column {
                 Text(
-                    "Am găsit ${drafts.size} produs(e). Corectează ce e nevoie — " +
-                        "citirea bonului poate greși pe bonuri șifonate.",
+                    tr(lang, "Am găsit ${drafts.size} produs(e). Corectează ce e nevoie — citirea bonului poate greși pe bonuri șifonate.", "I found ${drafts.size} product(s). Fix what is needed — receipt reading can go wrong on crumpled receipts."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -422,7 +426,7 @@ private fun ReceiptReviewDialog(
                                             })
                                         }
                                     )
-                                    Text(draft.emoji)
+                                    ProductTile(draft.emoji, draft.name, userProductPhoto(draft.name, userProducts), size = 36)
                                     Spacer(Modifier.width(6.dp))
                                     OutlinedTextField(
                                         value = draft.name,
@@ -432,7 +436,7 @@ private fun ReceiptReviewDialog(
                                             })
                                         },
                                         singleLine = true,
-                                        label = { Text("Produs") },
+                                        label = { Text(tr(lang, "Produs", "Product")) },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -449,7 +453,7 @@ private fun ReceiptReviewDialog(
                                             })
                                         },
                                         singleLine = true,
-                                        label = { Text("Cant. (${draft.unit})") },
+                                        label = { Text(tr(lang, "Cant.", "Qty") + " (${unitLabel(draft.unit, lang, false)})") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         modifier = Modifier.weight(1f)
                                     )
@@ -461,7 +465,7 @@ private fun ReceiptReviewDialog(
                                             })
                                         },
                                         singleLine = true,
-                                        label = { Text("Preț ($currency)") },
+                                        label = { Text(tr(lang, "Preț ($currency)", "Price ($currency)")) },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         modifier = Modifier.weight(1f)
                                     )
@@ -472,7 +476,7 @@ private fun ReceiptReviewDialog(
                                 }
                                 if (!draft.matched) {
                                     Text(
-                                        "Nerecunoscut în catalog — rămâne cu numele de pe bon (${draft.category}).",
+                                        tr(lang, "Nerecunoscut în catalog — rămâne cu numele de pe bon (${categoryLabel(draft.category, lang)}).", "Not recognised in the catalog — it keeps the receipt name (${categoryLabel(draft.category, lang)})."),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -483,47 +487,47 @@ private fun ReceiptReviewDialog(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Total selectat: ${formatMoney(total, currency)}",
+                    tr(lang, "Total selectat: ", "Selected total: ") + formatMoney(total, currency),
                     fontWeight = FontWeight.Bold
                 )
                 if (receiptTotal != null) {
                     val diff = total - receiptTotal
                     Text(
-                        "Total pe bon: ${formatMoney(receiptTotal, currency)}" +
-                            if (kotlin.math.abs(diff) < 0.01) " ✓ se potrivește"
-                            else " (diferență ${formatMoney(diff, currency)})",
+                        tr(lang, "Total pe bon: ", "Receipt total: ") + formatMoney(receiptTotal, currency) +
+                            if (kotlin.math.abs(diff) < 0.01) tr(lang, " ✓ se potrivește", " ✓ matches")
+                            else tr(lang, " (diferență ", " (difference ") + formatMoney(diff, currency) + ")",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Unde salvez?", fontWeight = FontWeight.SemiBold)
+                Text(tr(lang, "Unde salvez?", "Where do I save?"), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item {
                         FilterChip(
                             selected = dest == ReceiptDest.BOTH,
                             onClick = { dest = ReceiptDest.BOTH },
-                            label = { Text("Frigider + istoric") }
+                            label = { Text(tr(lang, "Frigider + istoric", "Fridge + history")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = dest == ReceiptDest.FRIDGE,
                             onClick = { dest = ReceiptDest.FRIDGE },
-                            label = { Text("Doar frigider") }
+                            label = { Text(tr(lang, "Doar frigider", "Fridge only")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = dest == ReceiptDest.LIST,
                             onClick = { dest = ReceiptDest.LIST },
-                            label = { Text("Doar istoric") }
+                            label = { Text(tr(lang, "Doar istoric", "History only")) }
                         )
                     }
                 }
                 Text(
-                    "„Istoric” = listă bifată arhivată, intră la cheltuieli/statistici.",
+                    tr(lang, "„Istoric” = listă bifată arhivată, intră la cheltuieli/statistici.", "“History” = archived ticked list, counts towards spending/statistics."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -531,11 +535,11 @@ private fun ReceiptReviewDialog(
         },
         confirmButton = {
             Button(onClick = { onSave(dest) }, enabled = included.isNotEmpty()) {
-                Text("Salvează (${included.size})")
+                Text(tr(lang, "Salvează (${included.size})", "Save (${included.size})"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Renunță") }
+            TextButton(onClick = onDismiss) { Text(tr(lang, "Renunță", "Cancel")) }
         }
     )
 }
@@ -549,6 +553,7 @@ private fun BarcodeDialog(
     onDismiss: () -> Unit,
     onSave: (BarcodeProduct, Double, BarcodeDest, String?, Boolean) -> Unit
 ) {
+    val lang = state.settings.lang
     val known = state.barcodes.firstOrNull { it.code == code }
     var name by remember(code) { mutableStateOf(known?.name ?: "") }
     var category by remember(code) { mutableStateOf(known?.category ?: "Altele") }
@@ -567,12 +572,12 @@ private fun BarcodeDialog(
     var listId by remember(code) { mutableStateOf(state.activeLists.firstOrNull()?.id) }
 
     val suggestions = if (known == null && name.isNotBlank()) {
-        searchCatalog(name).take(5)
+        searchAllProducts(name, state.userProducts).take(5)
     } else emptyList()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (known != null) "🏷️ Produs recunoscut" else "🏷️ Cod nou") },
+        title = { Text(if (known != null) tr(lang, "🏷️ Produs recunoscut", "🏷️ Recognised product") else tr(lang, "🏷️ Cod nou", "🏷️ New code")) },
         text = {
             Column {
                 Text(
@@ -582,21 +587,21 @@ private fun BarcodeDialog(
                 )
                 Text(
                     if (known != null)
-                        "Îl știu deja de pe telefonul tău. Verifică și adaugă-l unde vrei."
+                        tr(lang, "Îl știu deja de pe telefonul tău. Verifică și adaugă-l unde vrei.", "I already know it from your phone. Check it and add it where you want.")
                     else
-                        "Spune-mi o singură dată ce produs e. Codul se învață pe telefonul tău, fără internet — data viitoare îl recunosc instant.",
+                        tr(lang, "Spune-mi o singură dată ce produs e. Codul se învață pe telefonul tău, fără internet — data viitoare îl recunosc instant.", "Tell me once what product it is. The code is learned on your phone, without internet — next time I recognise it instantly."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    EmojiTile(emoji = emoji, seed = name.ifBlank { code }, size = 48)
+                    ProductTile(emoji = emoji, seed = name.ifBlank { code }, photoUri = userProductPhoto(name, state.userProducts), size = 48)
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         singleLine = true,
-                        label = { Text("Nume produs") },
+                        label = { Text(tr(lang, "Nume produs", "Product name")) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -611,9 +616,12 @@ private fun BarcodeDialog(
                                     category = product.category
                                     emoji = product.emoji
                                     unit = product.unit
-                                    if (priceText.isBlank()) priceText = formatQty(product.priceRon)
+                                    if (priceText.isBlank()) priceText = formatQty(
+                                        if (product.subcategory == "Produsele mele") product.priceRon
+                                        else catalogPriceIn(product.priceRon, currency)
+                                    )
                                 },
-                                label = { Text("${product.emoji} ${product.name}") }
+                                label = { Text("${product.emoji} ${product.displayName(lang)}") }
                             )
                         }
                     }
@@ -627,7 +635,7 @@ private fun BarcodeDialog(
                                 category = cat
                                 if (known == null) emoji = categoryEmoji(cat)
                             },
-                            label = { Text("${categoryEmoji(cat)} $cat") }
+                            label = { Text("${categoryEmoji(cat)} ${categoryLabel(cat, lang)}") }
                         )
                     }
                 }
@@ -636,12 +644,12 @@ private fun BarcodeDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    QtyStepper(qty = qty, unit = unit, onChange = { qty = it.coerceAtLeast(0.0) })
+                    QtyStepper(qty = qty, unit = unit, onChange = { qty = it.coerceAtLeast(0.0) }, lang = lang, imperial = state.settings.imperial)
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it },
                         singleLine = true,
-                        label = { Text("Preț ($currency)") },
+                        label = { Text(tr(lang, "Preț ($currency)", "Price ($currency)")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
@@ -652,30 +660,30 @@ private fun BarcodeDialog(
                         FilterChip(
                             selected = unit == u,
                             onClick = { unit = u },
-                            label = { Text(u) }
+                            label = { Text(unitLabel(u, lang, false)) }
                         )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Adaug în:", fontWeight = FontWeight.SemiBold)
+                Text(tr(lang, "Adaug în:", "Add to:"), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = dest == BarcodeDest.FRIDGE,
                         onClick = { dest = BarcodeDest.FRIDGE },
-                        label = { Text("🧊 Frigider") }
+                        label = { Text(tr(lang, "🧊 Frigider", "🧊 Fridge")) }
                     )
                     FilterChip(
                         selected = dest == BarcodeDest.LIST,
                         onClick = { dest = BarcodeDest.LIST },
-                        label = { Text("🛒 Listă cumpărături") }
+                        label = { Text(tr(lang, "🛒 Listă cumpărături", "🛒 Shopping list")) }
                     )
                 }
                 if (dest == BarcodeDest.LIST) {
                     Spacer(Modifier.height(6.dp))
                     if (state.activeLists.isEmpty()) {
                         Text(
-                            "Nu ai listă activă — creez una nouă, „Cumpărături”.",
+                            tr(lang, "Nu ai listă activă — creez una nouă, „Cumpărături”.", "You have no active list — I will create a new one, “Shopping”.")
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -707,10 +715,10 @@ private fun BarcodeDialog(
                     onSave(product, qty, dest, listId, true)
                 },
                 enabled = name.isNotBlank() && qty > 0
-            ) { Text("Adaugă") }
+            ) { Text(tr(lang, "Adaugă", "Add")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Renunță") }
+            TextButton(onClick = onDismiss) { Text(tr(lang, "Renunță", "Cancel")) }
         }
     )
 }
@@ -732,7 +740,8 @@ private fun saveReceipt(state: AppState, included: List<DraftItem>, dest: Receip
                     emoji = draft.emoji,
                     category = draft.category,
                     qty = draft.qty,
-                    unit = draft.unit
+                    unit = draft.unit,
+                    photoUri = userProductPhoto(draft.name, state.userProducts)
                 )
             )
         }
@@ -742,7 +751,7 @@ private fun saveReceipt(state: AppState, included: List<DraftItem>, dest: Receip
         val dateLabel = SimpleDateFormat("dd.MM.yyyy", Locale("ro", "RO")).format(Date())
         val now = System.currentTimeMillis()
         val receiptList = ShopList(
-            name = "Bon cumpărături $dateLabel",
+            name = tr(state.settings.lang, "Bon cumpărături $dateLabel", "Shopping receipt $dateLabel"),
             items = included.map { draft ->
                 ShopItem(
                     name = draft.name.trim(),
@@ -751,7 +760,8 @@ private fun saveReceipt(state: AppState, included: List<DraftItem>, dest: Receip
                     qty = draft.qty,
                     unit = draft.unit,
                     price = draft.price,
-                    checked = true
+                    checked = true,
+                    photoUri = userProductPhoto(draft.name, state.userProducts)
                 )
             },
             createdAt = now,
@@ -791,7 +801,8 @@ private fun saveBarcode(
                     emoji = product.emoji,
                     category = product.category,
                     qty = qty,
-                    unit = product.unit
+                    unit = product.unit,
+                    photoUri = userProductPhoto(product.name, state.userProducts)
                 )
             )
         }
@@ -803,14 +814,15 @@ private fun saveBarcode(
                 qty = qty,
                 unit = product.unit,
                 price = product.price,
-                checked = false
+                checked = false,
+                photoUri = userProductPhoto(product.name, state.userProducts)
             )
             val target = lists.firstOrNull { it.id == listId && it.archivedAt == null }
                 ?: lists.firstOrNull { it.archivedAt == null }
             lists = if (target != null) {
                 lists.map { if (it.id == target.id) it.copy(items = it.items + item) else it }
             } else {
-                lists + ShopList(name = "Cumpărături", items = listOf(item))
+                lists + ShopList(name = tr(state.settings.lang, "Cumpărături", "Shopping"), items = listOf(item))
             }
         }
     }

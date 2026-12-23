@@ -61,11 +61,17 @@ import com.gabriel.grocerymealplanner.model.addMissingToList
 import com.gabriel.grocerymealplanner.model.formatMoney
 import com.gabriel.grocerymealplanner.model.monthlyStats
 import com.gabriel.grocerymealplanner.model.newId
+import com.gabriel.grocerymealplanner.model.dayNutrition
+import com.gabriel.grocerymealplanner.model.formatQty
 import com.gabriel.grocerymealplanner.model.recipeStatus
 
-private enum class MorePage { MENU, WEEKLY, STATS, SETTINGS, PREMIUM, HISTORY }
+private enum class MorePage { MENU, WEEKLY, STATS, SETTINGS, PREMIUM, HISTORY, PRODUCTS }
 
-private val DAY_NAMES = listOf("Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică")
+private val DAY_NAMES_RO = listOf("Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică")
+private val DAY_NAMES_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+private fun dayName(day: Int, lang: String): String =
+    (if (lang == "EN") DAY_NAMES_EN else DAY_NAMES_RO)[day]
 
 @Composable
 fun MoreScreen(
@@ -83,8 +89,13 @@ fun MoreScreen(
 
     when (page) {
         MorePage.MENU -> MoreMenu(
+            state = state,
             isPremium = isPremium,
             onOpen = { page = it }
+        )
+        MorePage.PRODUCTS -> UserProductsScreen(
+            state = state, onUpdate = onUpdate,
+            onBack = { page = MorePage.MENU }
         )
         MorePage.WEEKLY -> WeeklyScreen(
             state = state, isPremium = isPremium, onUpdate = onUpdate,
@@ -113,12 +124,13 @@ fun MoreScreen(
 }
 
 @Composable
-private fun MoreMenu(isPremium: Boolean, onOpen: (MorePage) -> Unit) {
+private fun MoreMenu(state: AppState, isPremium: Boolean, onOpen: (MorePage) -> Unit) {
+    val lang = state.settings.lang
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Text("✨ Mai mult", style = MaterialTheme.typography.headlineMedium)
+        Text(tr(lang, "✨ Mai mult", "✨ More"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(14.dp))
 
         Card(
@@ -135,38 +147,60 @@ private fun MoreMenu(isPremium: Boolean, onOpen: (MorePage) -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (isPremium) "Premium activ 🎉" else "Treci la Premium",
+                            if (isPremium) tr(lang, "Premium activ 🎉", "Premium active 🎉") else tr(lang, "Treci la Premium", "Go Premium"),
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            if (isPremium) "Ai toate funcțiile deblocate."
-                            else "Liste nelimitate, meniu săptămânal, statistici — ~3 €/lună."
+                            if (isPremium) tr(lang, "Ai toate funcțiile deblocate.", "All features are unlocked.")
+                            else tr(lang, "Liste nelimitate, meniu săptămânal, statistici — ~3 €/lună.", "Unlimited lists, weekly menu, statistics — ~€3/month.")
                         )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { onOpen(MorePage.PREMIUM) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isPremium) "Vezi Premium" else "Descoperă Premium")
+                    Text(if (isPremium) tr(lang, "Vezi Premium", "View Premium") else tr(lang, "Descoperă Premium", "Discover Premium"))
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
 
-        MenuRow("📅", "Meniu săptămânal", "Planifică mesele pe zile, generează lista de cumpărături") {
-            onOpen(MorePage.WEEKLY)
-        }
-        MenuRow("📊", "Statistici cheltuieli", "Cât cheltui pe lună și pe categorii") {
-            onOpen(MorePage.STATS)
-        }
-        MenuRow("🗂️", "Istoric liste", "Listele finalizate și arhivate") {
-            onOpen(MorePage.HISTORY)
-        }
-        MenuRow("⚙️", "Setări", "Monedă, mod întunecat, limbă, frigider automat") {
-            onOpen(MorePage.SETTINGS)
-        }
+        MenuRow(
+            "🧺",
+            tr(lang, "Produsele mele", "My products"),
+            tr(
+                lang,
+                "${state.userProducts.size} produse adăugate de tine, cu poză sau pictograma categoriei",
+                "${state.userProducts.size} products added by you, with photo or category icon"
+            ),
+            lang
+        ) { onOpen(MorePage.PRODUCTS) }
+        MenuRow(
+            "📅",
+            tr(lang, "Meniu săptămânal", "Weekly menu"),
+            tr(lang, "Planifică mesele pe zile, generează lista de cumpărături", "Plan meals by day, generate the shopping list"),
+            lang
+        ) { onOpen(MorePage.WEEKLY) }
+        MenuRow(
+            "📊",
+            tr(lang, "Statistici cheltuieli", "Spending statistics"),
+            tr(lang, "Cât cheltui pe lună și pe categorii", "How much you spend per month and category"),
+            lang
+        ) { onOpen(MorePage.STATS) }
+        MenuRow(
+            "🗂️",
+            tr(lang, "Istoric liste", "List history"),
+            tr(lang, "Listele finalizate și arhivate", "Finished and archived lists"),
+            lang
+        ) { onOpen(MorePage.HISTORY) }
+        MenuRow(
+            "⚙️",
+            tr(lang, "Setări", "Settings"),
+            tr(lang, "Monedă, limbă, unități, mod întunecat, frigider automat", "Currency, language, units, dark mode, auto fridge"),
+            lang
+        ) { onOpen(MorePage.SETTINGS) }
         Spacer(Modifier.height(20.dp))
         Text(
-            "Aplicația funcționează 100% offline, fără cont. Datele rămân doar pe telefonul tău.",
+            tr(lang, "Aplicația funcționează 100% offline, fără cont. Datele rămân doar pe telefonul tău.", "The app works 100% offline, without an account. Your data stays only on your phone."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
@@ -175,7 +209,7 @@ private fun MoreMenu(isPremium: Boolean, onOpen: (MorePage) -> Unit) {
 }
 
 @Composable
-private fun MenuRow(emoji: String, title: String, subtitle: String, onClick: () -> Unit) {
+private fun MenuRow(emoji: String, title: String, subtitle: String, lang: String, onClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -193,22 +227,22 @@ private fun MenuRow(emoji: String, title: String, subtitle: String, onClick: () 
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium)
             }
-            TextButton(onClick = onClick) { Text("Deschide") }
+            TextButton(onClick = onClick) { Text(tr(lang, "Deschide", "Open")) }
         }
     }
 }
 
 @Composable
-private fun BackHeader(title: String, onBack: () -> Unit) {
+private fun BackHeader(title: String, onBack: () -> Unit, lang: String = "RO") {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text("← Înapoi") }
+        TextButton(onClick = onBack) { Text(tr(lang, "← Înapoi", "← Back")) }
         Spacer(Modifier.width(4.dp))
         Text(title, style = MaterialTheme.typography.titleLarge)
     }
 }
 
 @Composable
-private fun PremiumLock(title: String, text: String, onPremium: () -> Unit) {
+private fun PremiumLock(title: String, text: String, lang: String = "RO", onPremium: () -> Unit) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -227,7 +261,7 @@ private fun PremiumLock(title: String, text: String, onPremium: () -> Unit) {
             Button(onClick = onPremium, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.WorkspacePremium, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Deblochează cu Premium")
+                Text(tr(lang, "Deblochează cu Premium", "Unlock with Premium"))
             }
         }
     }
@@ -243,6 +277,7 @@ private fun WeeklyScreen(
     onBack: () -> Unit,
     onPremium: () -> Unit
 ) {
+    val lang = state.settings.lang
     var pickForDay by remember { mutableStateOf<Int?>(null) }
     var generatedMessage by remember { mutableStateOf<String?>(null) }
     val recipesById = allRecipes(state).associateBy { it.id }
@@ -251,20 +286,21 @@ private fun WeeklyScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-        BackHeader("📅 Meniu săptămânal", onBack)
+        BackHeader(tr(lang, "📅 Meniu săptămânal", "📅 Weekly menu"), onBack, lang)
         Spacer(Modifier.height(10.dp))
 
         if (!isPremium) {
             PremiumLock(
-                title = "Meniu săptămânal Premium",
-                text = "Planifică mesele pe toată săptămâna și generează automat lista de cumpărături, minus ce ai deja în frigider."
+                title = tr(lang, "Meniu săptămânal Premium", "Weekly menu Premium"),
+                text = tr(lang, "Planifică mesele pe toată săptămâna și generează automat lista de cumpărături, minus ce ai deja în frigider.", "Plan meals for the whole week and automatically generate the shopping list, minus what you already have in the fridge."),
+                lang = lang
             ) { onPremium() }
             Spacer(Modifier.height(24.dp))
             return@Column
         }
 
         Text(
-            "Alege rețete pentru fiecare zi, apoi generează lista de cumpărături.",
+            tr(lang, "Alege rețete pentru fiecare zi, apoi generează lista de cumpărături.", "Pick recipes for each day, then generate the shopping list."),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
@@ -279,12 +315,12 @@ private fun WeeklyScreen(
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(DAY_NAMES[day], style = MaterialTheme.typography.titleMedium,
+                        Text(dayName(day, lang), style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f))
-                        TextButton(onClick = { pickForDay = day }) { Text("+ Rețetă") }
+                        TextButton(onClick = { pickForDay = day }) { Text(tr(lang, "+ Rețetă", "+ Recipe")) }
                     }
                     if (dayRecipeIds.isEmpty()) {
-                        Text("Nimic planificat", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr(lang, "Nimic planificat", "Nothing planned"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     for (recipeId in dayRecipeIds) {
                         val recipe = recipesById[recipeId] ?: continue
@@ -292,7 +328,7 @@ private fun WeeklyScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-                            Text("${recipe.emoji} ${recipe.name}", modifier = Modifier.weight(1f))
+                            Text("${recipe.emoji} ${recipeDisplayName(recipe, lang)}", modifier = Modifier.weight(1f))
                             IconButton(
                                 onClick = {
                                     onUpdate { st ->
@@ -304,10 +340,26 @@ private fun WeeklyScreen(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    Icons.Filled.Delete, contentDescription = "Scoate din meniu",
+                                    Icons.Filled.Delete, contentDescription = tr(lang, "Scoate din meniu", "Remove from menu"),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
+                        }
+                    }
+                    if (dayRecipeIds.isNotEmpty()) {
+                        val dayRecipes = dayRecipeIds.mapNotNull { recipesById[it] }
+                        val dayTotal = dayNutrition(dayRecipes, state.userProducts)
+                        if (dayTotal.kcal > 0) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "🔥 ${dayTotal.kcal.toInt()} kcal · " +
+                                    tr(lang, "proteine", "protein") +
+                                    " ${formatQty(kotlin.math.round(dayTotal.protein * 10) / 10)} g " +
+                                    tr(lang, "(estimare, câte o porție din fiecare)", "(estimate, one serving of each)"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
@@ -320,9 +372,9 @@ private fun WeeklyScreen(
                 val planned = state.weekly.values.flatten()
                     .mapNotNull { recipesById[it] }
                 if (planned.isEmpty()) {
-                    generatedMessage = "Planifică întâi cel puțin o rețetă."
+                    generatedMessage = tr(lang, "Planifică întâi cel puțin o rețetă.", "Plan at least one recipe first.")
                 } else {
-                    val newList = ShopList(name = "Meniu săptămânal")
+                    val newList = ShopList(name = tr(lang, "Meniu săptămânal", "Weekly menu"))
                     onUpdate { st ->
                         var next = st.copy(lists = st.lists + newList)
                         for (recipe in planned) {
@@ -332,8 +384,11 @@ private fun WeeklyScreen(
                         }
                         next
                     }
-                    generatedMessage =
-                        "Listă „Meniu săptămânal” creată în tabul Liste, cu ingredientele care îți lipsesc. ✓"
+                    generatedMessage = tr(
+                        lang,
+                        "Listă „Meniu săptămânal” creată în tabul Liste, cu ingredientele care îți lipsesc. ✓",
+                        "“Weekly menu” list created in the Lists tab, with the ingredients you are missing. ✓"
+                    )
                 }
             },
             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -341,7 +396,7 @@ private fun WeeklyScreen(
         ) {
             Icon(Icons.Filled.ShoppingCart, null)
             Spacer(Modifier.width(8.dp))
-            Text("Generează lista de cumpărături")
+            Text(tr(lang, "Generează lista de cumpărături", "Generate shopping list"))
         }
         Spacer(Modifier.height(28.dp))
     }
@@ -349,7 +404,7 @@ private fun WeeklyScreen(
     pickForDay?.let { day ->
         AlertDialog(
             onDismissRequest = { pickForDay = null },
-            title = { Text("Alege rețeta pentru ${DAY_NAMES[day]}") },
+            title = { Text(tr(lang, "Alege rețeta pentru ${dayName(day, lang)}", "Pick the recipe for ${dayName(day, lang)}")) },
             text = {
                 LazyColumn(Modifier.height(420.dp)) {
                     items(allRecipes(state), key = { it.id }) { recipe ->
@@ -357,7 +412,7 @@ private fun WeeklyScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
                         ) {
-                            Text("${recipe.emoji} ${recipe.name}", modifier = Modifier.weight(1f))
+                            Text("${recipe.emoji} ${recipeDisplayName(recipe, lang)}", modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 onUpdate { st ->
                                     val newWeekly = st.weekly.toMutableMap()
@@ -365,14 +420,14 @@ private fun WeeklyScreen(
                                     st.copy(weekly = newWeekly)
                                 }
                                 pickForDay = null
-                            }) { Text("Adaugă") }
+                            }) { Text(tr(lang, "Adaugă", "Add")) }
                         }
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { pickForDay = null }) { Text("Închide") }
+                TextButton(onClick = { pickForDay = null }) { Text(tr(lang, "Închide", "Close")) }
             }
         )
     }
@@ -380,7 +435,7 @@ private fun WeeklyScreen(
     generatedMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { generatedMessage = null },
-            title = { Text("Meniu săptămânal") },
+            title = { Text(tr(lang, "Meniu săptămânal", "Weekly menu")) },
             text = { Text(msg) },
             confirmButton = { Button(onClick = { generatedMessage = null }) { Text("OK") } }
         )
@@ -396,6 +451,7 @@ private fun StatsScreen(
     onBack: () -> Unit,
     onPremium: () -> Unit
 ) {
+    val lang = state.settings.lang
     val currency = state.settings.currency
     val stats = monthlyStats(state)
 
@@ -403,13 +459,14 @@ private fun StatsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-        BackHeader("📊 Statistici cheltuieli", onBack)
+        BackHeader(tr(lang, "📊 Statistici cheltuieli", "📊 Spending statistics"), onBack, lang)
         Spacer(Modifier.height(10.dp))
 
         if (!isPremium) {
             PremiumLock(
-                title = "Statistici Premium",
-                text = "Vezi cât cheltui pe lună și pe categorii, din listele finalizate."
+                title = tr(lang, "Statistici Premium", "Statistics Premium"),
+                text = tr(lang, "Vezi cât cheltui pe lună și pe categorii, din listele finalizate.", "See how much you spend per month and category, from finished lists."),
+                lang = lang
             ) { onPremium() }
             Spacer(Modifier.height(24.dp))
             return@Column
@@ -418,7 +475,7 @@ private fun StatsScreen(
         if (stats.isEmpty()) {
             EmptyHint(
                 "📊",
-                "Încă nu ai liste finalizate.\nBifează produsele cumpărate, apoi „Finalizează și arhivează” lista."
+                tr(lang, "Încă nu ai liste finalizate.\nBifează produsele cumpărate, apoi „Finalizează și arhivează” lista.", "You have no finished lists yet.\nTick the bought products, then “Finish and archive” the list.")
             )
         } else {
             val maxTotal = stats.maxOf { it.total }.coerceAtLeast(1.0)
@@ -432,7 +489,7 @@ private fun StatsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Cheltuieli pe lună", style = MaterialTheme.typography.titleMedium)
+                    Text(tr(lang, "Cheltuieli pe lună", "Spending per month"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(14.dp))
                     Canvas(
                         Modifier.fillMaxWidth().height((stats.size * 54).dp)
@@ -481,7 +538,7 @@ private fun StatsScreen(
                         for ((category, amount) in sortedCats) {
                             Row(Modifier.padding(vertical = 3.dp)) {
                                 Text(
-                                    "${categoryEmoji(category)} $category",
+                                    "${categoryEmoji(category)} ${categoryLabel(category, lang)}",
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(formatMoney(amount, currency), fontWeight = FontWeight.SemiBold)
@@ -503,13 +560,14 @@ private fun HistoryScreen(
     onUpdate: ((AppState) -> AppState) -> Unit,
     onBack: () -> Unit
 ) {
+    val lang = state.settings.lang
     val currency = state.settings.currency
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(8.dp))
-        BackHeader("🗂️ Istoric liste", onBack)
+        BackHeader(tr(lang, "🗂️ Istoric liste", "🗂️ List history"), onBack, lang)
         Spacer(Modifier.height(10.dp))
         if (state.archivedLists.isEmpty()) {
-            EmptyHint("🗂️", "Nicio listă arhivată încă.")
+            EmptyHint("🗂️", tr(lang, "Nicio listă arhivată încă.", "No archived list yet."))
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.archivedLists, key = { it.id }) { list ->
@@ -524,8 +582,9 @@ private fun HistoryScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(list.name, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "${list.items.count { it.checked }}/${list.items.size} produse · " +
-                                            "cumpărat ${formatMoney(list.totalChecked, currency)}",
+                                        "${list.items.count { it.checked }}/${list.items.size} " +
+                                            tr(lang, "produse · cumpărat ", "products · bought ") +
+                                            formatMoney(list.totalChecked, currency),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
@@ -536,7 +595,7 @@ private fun HistoryScreen(
                                     }
                                 }) {
                                     Icon(
-                                        Icons.Filled.Delete, contentDescription = "Șterge din istoric",
+                                        Icons.Filled.Delete, contentDescription = tr(lang, "Șterge din istoric", "Delete from history"),
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -549,17 +608,17 @@ private fun HistoryScreen(
                                             if (it.id == list.id) it.copy(archivedAt = null) else it
                                         })
                                     }
-                                }) { Text("Reactivează") }
+                                }) { Text(tr(lang, "Reactivează", "Reactivate")) }
                                 OutlinedButton(onClick = {
                                     val copy = list.copy(
                                         id = newId(),
-                                        name = list.name + " (din nou)",
+                                        name = list.name + tr(lang, " (din nou)", " (again)"),
                                         items = list.items.map { it.copy(id = newId(), checked = false) },
                                         createdAt = System.currentTimeMillis(),
                                         archivedAt = null
                                     )
                                     onUpdate { st -> st.copy(lists = st.lists + copy) }
-                                }) { Text("Duplică ca listă nouă") }
+                                }) { Text(tr(lang, "Duplică ca listă nouă", "Duplicate as new list")) }
                             }
                         }
                     }
@@ -579,17 +638,18 @@ private fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val settings = state.settings
+    val lang = settings.lang
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-        BackHeader("⚙️ Setări", onBack)
+        BackHeader(tr(lang, "⚙️ Setări", "⚙️ Settings"), onBack, lang)
         Spacer(Modifier.height(14.dp))
 
-        Text("Monedă", style = MaterialTheme.typography.titleMedium)
+        Text(tr(lang, "Monedă", "Currency"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("RON", "EUR")) { cur ->
+            items(listOf("RON", "EUR", "USD", "GBP"), key = { it }) { cur ->
                 FilterChip(
                     selected = settings.currency == cur,
                     onClick = {
@@ -599,12 +659,21 @@ private fun SettingsScreen(
                 )
             }
         }
+        Text(
+            tr(
+                lang,
+                "Prețurile orientative din catalog sunt în RON și se convertesc aproximativ în moneda aleasă. Prețurile scrise de tine rămân cum le-ai scris.",
+                "Guide prices in the catalog are in RON and convert approximately to the chosen currency. Prices you typed stay as you typed them."
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(18.dp))
 
-        Text("Limbă interfață principală", style = MaterialTheme.typography.titleMedium)
+        Text(tr(lang, "Limbă", "Language"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("RO" to "Română", "EN" to "English")) { (code, label) ->
+            items(listOf("RO" to "Română", "EN" to "English"), key = { it.first }) { (code, label) ->
                 FilterChip(
                     selected = settings.lang == code,
                     onClick = {
@@ -617,16 +686,28 @@ private fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         SettingSwitch(
-            title = "🌙 Mod întunecat",
-            subtitle = "Temă închisă la culoare, plăcută seara",
+            title = tr(lang, "📏 Unități imperiale (oz, lb, fl oz)", "📏 Imperial units (oz, lb, fl oz)"),
+            subtitle = tr(
+                lang,
+                "Afișează cantitățile în uncii/livre. Datele rămân salvate metric, fără pierderi.",
+                "Show quantities in ounces/pounds. Data stays stored metric, without loss."
+            ),
+            checked = settings.imperial,
+            onChange = { value ->
+                onUpdate { st -> st.copy(settings = st.settings.copy(imperial = value)) }
+            }
+        )
+        SettingSwitch(
+            title = tr(lang, "🌙 Mod întunecat", "🌙 Dark mode"),
+            subtitle = tr(lang, "Temă închisă la culoare, plăcută seara", "Dark theme, easy on the eyes in the evening"),
             checked = settings.dark,
             onChange = { value ->
                 onUpdate { st -> st.copy(settings = st.settings.copy(dark = value)) }
             }
         )
         SettingSwitch(
-            title = "🧊 Produsele bifate intră în frigider",
-            subtitle = "Când bifezi un produs cumpărat, îl adăugăm automat în frigider/cămară",
+            title = tr(lang, "🧊 Produsele bifate intră în frigider", "🧊 Ticked products go to the fridge"),
+            subtitle = tr(lang, "Când bifezi un produs cumpărat, îl adăugăm automat în frigider/cămară", "When you tick a bought product, we add it automatically to the fridge/pantry"),
             checked = settings.autoFridge,
             onChange = { value ->
                 onUpdate { st -> st.copy(settings = st.settings.copy(autoFridge = value)) }
@@ -634,7 +715,7 @@ private fun SettingsScreen(
         )
         Spacer(Modifier.height(24.dp))
         Text(
-            "Datele sunt salvate doar pe acest telefon. Fără cont, fără server, fără reclame.",
+            tr(lang, "Datele sunt salvate doar pe acest telefon. Fără cont, fără server, fără reclame.", "Data is saved only on this phone. No account, no server, no ads."),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
@@ -676,6 +757,7 @@ private fun PremiumScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val lang = state.settings.lang
     val priceText by billing.priceText.collectAsState()
     val message by billing.message.collectAsState()
 
@@ -685,7 +767,7 @@ private fun PremiumScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-        BackHeader("👑 Premium", onBack)
+        BackHeader("👑 Premium", onBack, lang)
         Spacer(Modifier.height(12.dp))
 
         Card(
@@ -702,22 +784,22 @@ private fun PremiumScreen(
                 Text("👑", style = MaterialTheme.typography.displayMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (isPremium) "Premium activ" else "Grocery List & Meal Planner Premium",
+                    if (isPremium) tr(lang, "Premium activ", "Premium active") else "Grocery List & Meal Planner Premium",
                     style = MaterialTheme.typography.titleLarge
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (isPremium) "Mulțumim! Ai toate funcțiile deblocate."
-                    else "Totul nelimitat, pentru o bucătărie fără griji."
+                    if (isPremium) tr(lang, "Mulțumim! Ai toate funcțiile deblocate.", "Thank you! All features are unlocked.")
+                    else tr(lang, "Totul nelimitat, pentru o bucătărie fără griji.", "Everything unlimited, for a worry-free kitchen.")
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    priceText?.let { "$it / lună" } ?: "~3 € / lună",
+                    priceText?.let { "$it / " + tr(lang, "lună", "month") } ?: tr(lang, "~3 € / lună", "~€3 / month"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Anulezi oricând din Google Play.",
+                    tr(lang, "Anulezi oricând din Google Play.", "Cancel anytime in Google Play."),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
@@ -725,12 +807,12 @@ private fun PremiumScreen(
         Spacer(Modifier.height(16.dp))
 
         val benefits = listOf(
-            "🛒 Liste de cumpărături nelimitate (gratuit: $FREE_MAX_LISTS)",
-            "👩‍🍳 Rețete proprii nelimitate (gratuit: $FREE_MAX_OWN_RECIPES)",
-            "📅 Meniu săptămânal cu listă de cumpărături automată",
-            "📊 Statistici de cheltuieli pe lună și categorii",
-            "🧊 Frigider, meniuri din ce ai și verificarea rețetelor — incluse",
-            "🚫 Fără reclame, fără cont, totul offline"
+            tr(lang, "🛒 Liste de cumpărături nelimitate (gratuit: $FREE_MAX_LISTS)", "🛒 Unlimited shopping lists (free: $FREE_MAX_LISTS)"),
+            tr(lang, "👩‍🍳 Rețete proprii nelimitate (gratuit: $FREE_MAX_OWN_RECIPES)", "👩‍🍳 Unlimited own recipes (free: $FREE_MAX_OWN_RECIPES)"),
+            tr(lang, "📅 Meniu săptămânal cu listă de cumpărături automată", "📅 Weekly menu with automatic shopping list"),
+            tr(lang, "📊 Statistici de cheltuieli pe lună și categorii", "📊 Spending statistics per month and category"),
+            tr(lang, "🧊 Frigider, meniuri din ce ai și verificarea rețetelor — incluse", "🧊 Fridge, meals from what you have and recipe checking — included"),
+            tr(lang, "🚫 Fără reclame, fără cont, totul offline", "🚫 No ads, no account, everything offline")
         )
         for (benefit in benefits) {
             Row(
@@ -759,13 +841,13 @@ private fun PremiumScreen(
             ) {
                 Icon(Icons.Filled.WorkspacePremium, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Abonează-te cu Google Play")
+                Text(tr(lang, "Abonează-te cu Google Play", "Subscribe with Google Play"))
             }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { billing.queryPurchases() },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Restaurează achiziția") }
+            ) { Text(tr(lang, "Restaurează achiziția", "Restore purchase")) }
         }
 
         if (message != null) {
@@ -799,9 +881,9 @@ private fun PremiumScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Mod test Premium (dezvoltator)", style = MaterialTheme.typography.titleMedium)
+                    Text(tr(lang, "Mod test Premium (dezvoltator)", "Premium test mode (developer)"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Doar pentru testare, fără plată. Dezactivează înainte de publicarea finală dacă vrei.",
+                        tr(lang, "Doar pentru testare, fără plată. Dezactivează înainte de publicarea finală dacă vrei.", "For testing only, without payment. Turn it off before final publishing if you want."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )

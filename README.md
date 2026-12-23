@@ -11,8 +11,8 @@ Aplicație tip Listonic + meniuri din ce ai în frigider, **fără costuri recur
 fără server, fără AI online, fără cont, fără reclame, fără analytics.
 Toate datele rămân pe telefonul utilizatorului (DataStore local).
 Nu are permisiune de internet. Singura permisiune cerută e CAMERA, doar la
-scanarea bonului / codului de bare (ML Kit pe dispozitiv); fără ea, scanarea
-merge din galerie.
+scanarea bonului / codului de bare / pozei frigiderului / datei de expirare
+(ML Kit pe dispozitiv); fără ea, scanarea merge din galerie.
 
 ## Ce conține
 
@@ -23,8 +23,9 @@ merge din galerie.
 - Buget setabil per listă, cu bară de progres animată și „mai ai / depășit cu”
 - Categorii (Legume & Fructe, Lactate & Ouă, Carne & Pește, Panificație, Băcănie,
   Băuturi, Dulciuri, Congelate, Curățenie, Altele) cu **subtotal per categorie**
-- Adăugare rapidă cu căutare în catalogul inclus (**87 de produse** comune, prețuri
-  orientative în RON, editabile)
+- Adăugare rapidă cu căutare în catalogul inclus (**813 produse** comune în România
+  și internaționale, nume RO + EN, subcategorii, prețuri orientative în RON editabile,
+  căutare fără diacritice în ambele limbi) + produsele proprii ale utilizatorului
 - Liste multiple: creare, redenumire, ștergere, duplicare, finalizare + arhivare (istoric)
 - Partajare listă ca text prin WhatsApp / orice aplicație (intent Android), fără cont
 - **Preț memorat per produs**: ultimul preț folosit revine automat
@@ -32,9 +33,38 @@ merge din galerie.
 
 ### 🧊 Frigider / Cămară
 - Ingrediente cu cantități, dată de expirare opțională, alertă vizuală „expiră azi/mâine”
-- Adăugare din catalog sau liber; scădere cantitate / consumat
+- Adăugare din catalog (813 produse) + produse proprii, sau liber; scădere cantitate / consumat
 - Produsele bifate în lista de cumpărături intră automat în frigider
   (se poate dezactiva din Setări)
+- **📷 Poză frigider → produse**: ML Kit Image Labeling
+  (`com.google.mlkit:image-labeling:17.0.9`) + Object Detection
+  (`com.google.mlkit:object-detection:17.0.2`), modele incluse în APK, offline.
+  Etichetele EN se mapează pe produse din catalog (dicționar inclus, ~90 de produse).
+  **Revizuire obligatorie**: încredere afișată, bifare, cantitate editabilă,
+  adăugare manuală, ștergere propuneri greșite; text onest în UI:
+  „Verifică lista — poza poate rata produse ascunse”. După salvare, buton direct
+  **„Vezi meniuri din ce ai acum”**.
+- **📅 Data de expirare din poză**: buton „Scanează data de expirare” la adăugarea/
+  editarea produsului din frigider; OCR local + parser de date europene
+  (dd.mm.yyyy, dd/mm/yy, EXP, „a se consuma până la”, „best before”, lună/an,
+  nume de luni RO/EN); la mai mulți candidați alegi tu; editabilă manual oricând.
+
+### 🧺 Produsele mele
+- Fiecare utilizator își adaugă produse proprii: nume, categorie, unitate, preț,
+  **poză opțională** (cameră/galerie) sau automat **pictograma categoriei corecte**
+- Persistă local, apar în căutare/sugestii peste tot (liste, frigider, rețete,
+  scanare bon/cod de bare), pot fi editate/șterse (Mai mult → Produsele mele)
+- Produsele noi scrise liber în liste/frigider se salvează automat și aici
+- Nutriție opțională per 100 g/ml (kcal/proteine/carbohidrați/grăsimi)
+
+### 🔥 Nutrienți (estimări)
+- Valori per 100 g/ml pentru alimentele din catalog: kcal, proteine, carbohidrați,
+  grăsimi, fibre, zahăr, sare — valori standard aproximative, marcate ca estimări
+- Calcul per rețetă și per porție din cantitățile ingredientelor (cu gramaje
+  implicite pentru buc/pachet/cutie); cardul rețetei arată kcal + proteine/porție
+- Detaliul rețetei: tabel nutrienți (per porție + total) și bară proteine/carbo/grăsimi
+- Rețete proprii: calcul automat din catalog/produse proprii sau câmpuri manuale
+  kcal/proteine per porție; meniu săptămânal: total kcal/proteine pe zi
 
 ### 🍽️ Meniuri din ce ai
 - **40 de rețete incluse** (românești + internaționale simple), cu ingrediente + cantități,
@@ -85,10 +115,19 @@ merge din galerie.
 ### 📊 Statistici (Premium)
 - Cheltuieli pe lună și pe categorii, din listele finalizate; grafic desenat în Compose
 
-### ⚙️ Setări
-- Monedă RON/EUR, mod întunecat, intrare automată în frigider on/off
-- Limbă RO/EN pentru interfața principală (taburi + totaluri); restul textelor sunt
-  în română în v1 — structura pentru traducere completă există (`Strings` în `ui/Components.kt`)
+### ⚙️ Setări / limbi / monede / unități
+- **Interfață completă RO + EN** (toate ecranele, dialogurile și scanările),
+  comutator de limbă în Setări; la prima pornire limba se detectează din dispozitiv
+  (română → RO, altfel EN). Catalogul are nume EN pentru toate cele 813 produse,
+  iar cele 40 de rețete incluse sunt traduse complet EN (titlu/ingrediente/pași,
+  `data/RecipesEn.kt`). Rămân în limba utilizatorului: rețetele/produsele/listele
+  create de el și numele lunilor din statistici (din datele salvate).
+- **Monede RON/EUR/USD/GBP**: prețurile orientative din catalog (RON) se convertesc
+  aproximativ (EUR = RON/5, USD = RON/4,6, GBP = RON/5,9); prețurile scrise de
+  utilizator nu se convertesc.
+- **Unități metrice + imperiale opțional** (oz/lb/fl oz la afișare; datele rămân
+  salvate metric, fără pierderi)
+- Mod întunecat, intrare automată în frigider on/off
 
 ### 👑 Premium (freemium)
 - Gratuit: max. 3 liste active, max. 10 rețete proprii, fără meniu săptămânal/statistici
@@ -123,14 +162,22 @@ lista-cumparaturi-app/
         │                                       xml/file_paths pentru poze temporare)
         └── java/com/gabriel/grocerymealplanner/
             ├── MainActivity.kt
-            ├── model/   Models.kt (date + JSON), Logic.kt (totaluri, potrivire frigider, partajare, statistici)
-            ├── data/    Catalog.kt (87 produse), Recipes.kt (40 rețete), Store.kt (DataStore)
+            ├── model/   Models.kt (date + JSON), Logic.kt (totaluri, potrivire frigider, partajare, statistici),
+            │            Nutrition.kt (calcul nutrienți per rețetă/porție/zi)
+            ├── data/    Catalog.kt (813 produse RO+EN + nutriție), Recipes.kt (40 rețete),
+            │            RecipesEn.kt (traduceri EN complete), ProductSearch.kt
+            │            (căutare unificată produse proprii + catalog), Store.kt (DataStore)
             ├── billing/ Billing.kt (Google Play Billing)
-            ├── scan/    ScanEngine.kt (ML Kit OCR + cod de bare, pe dispozitiv),
-            │            ReceiptParser.kt (parser bonuri românești + potrivire catalog)
-            └── ui/      Theme, Components, App (navigare), ListsScreen, FrigiderScreen,
-                         RecipesScreen (Meniuri + Rețete + editor), MoreScreen
-                         (săptămânal, statistici, istoric, setări, Premium),
+            ├── scan/    ScanEngine.kt (ML Kit OCR + cod de bare + etichete/obiecte frigider),
+            │            ReceiptParser.kt (parser bonuri + potrivire catalog/produse proprii),
+            │            FridgeLabels.kt (etichete EN → produse catalog),
+            │            ExpiryParser.kt (parser date de expirare din OCR)
+            └── ui/      Theme, Components, App (navigare), I18n (RO/EN), ImagePick
+                         (cameră/galerie reutilizabil), ListsScreen, FridgeScreen
+                         (+ scanare expirare), FridgePhotoUi (poză frigider + revizuire),
+                         UserProductsUi (Produsele mele), RecipesScreen
+                         (Meniuri + Rețete + nutriție + editor), MoreScreen
+                         (săptămânal + nutriție/zi, statistici, istoric, setări, Premium),
                          ScanUi.kt (butoane scanare, revizuire bon, cod de bare)
 ```
 
@@ -208,6 +255,10 @@ depinde de nume, capturi, recenzii și promovare.
 > frigider și istoric, după verificarea ta. 🏷️ Scanează codul de bare:
 > produsul e recunoscut pe telefonul tău, fără internet.
 >
+> 📷 Poză frigider → produse recunoscute automat, cu verificare înainte de salvare.
+> 🔥 Calorii și proteine estimate per rețetă și porție. Catalog cu 813 produse,
+> produse proprii cu poză, română + engleză, RON/EUR/USD/GBP.
+>
 > 📅 Meniu săptămânal și 📊 statistici de cheltuieli (Premium).
 >
 > Funcționează 100% offline, fără cont, fără reclame. Datele rămân doar pe telefonul tău.
@@ -234,22 +285,32 @@ depinde de nume, capturi, recenzii și promovare.
 > history after your review. 🏷️ Scan a barcode: the product is recognised
 > on your phone, no internet needed.
 >
+> 📷 Fridge photo → products recognised automatically, with review before saving.
+> 🔥 Estimated calories and protein per recipe and serving. 813-product catalog,
+> your own products with photos, Romanian + English, RON/EUR/USD/GBP.
+>
 > 📅 Weekly meal plan and 📊 spending statistics (Premium).
 >
 > 100% offline, no account, no ads. Your data stays on your phone.
 
 ## Limite cunoscute (onest)
 
-- **Compilarea nu a fost verificată local** în mediul în care a fost scris codul
-  (fără Java/Android SDK acolo); codul a fost revizuit manual fișier cu fișier
-  (importuri, funcții, resurse, versiuni compatibile). Verificarea reală = primul
-  build pe GitHub Actions / Android Studio, apoi test pe telefon.
+- **Compilarea se verifică pe GitHub Actions** la fiecare push (mediul de scriere
+  nu are Java/Android SDK); codul e revizuit manual fișier cu fișier înainte de push
+  (importuri, coliziuni de nume în același pachet, resurse, versiuni ML Kit bundled).
+  Testul real pe telefon rămâne la Gabriel.
 - `gradle-wrapper.jar` nu e inclus (binar); CI folosește Gradle instalat,
   Android Studio îl generează la prima sincronizare.
 - Pozele rețetelor incluse sunt antete desenate (gradient + emoji), nu fotografii;
   rețetele proprii pot avea poză reală din galerie. Fotografii reale pentru rețetele
   incluse ar mări aplicația și ar cere drepturi de folosire.
-- Engleza acoperă interfața principală; traducerea completă e pas ulterior.
+- Engleza acoperă interfața completă, catalogul și rețetele incluse; conținutul
+  creat de utilizator rămâne în limba lui. Subcategoriile catalogului sunt în română.
+- **Recunoașterea din poza frigiderului e imperfectă**: prinde produse ambalate și
+  fructe/legume vizibile, poate rata produse ascunse și poate propune greșit;
+  de aceea revizuirea manuală e obligatorie și nimic nu se salvează fără confirmare.
+- Valorile nutriționale și prețurile din catalog sunt estimări orientative,
+  nu etichete oficiale; conversia valutară e aproximativă, fără curs live (offline).
 - Potrivirea ingredientelor cu frigiderul e după nume (normalizat, fără diacritice);
   cantitățile în unități neconvertibile se compară direct.
 - Mod test Premium e inclus pentru testare; de scos înainte de lansarea publică finală.
@@ -263,7 +324,9 @@ depinde de nume, capturi, recenzii și promovare.
   completarea manuală o singură dată; asocierea rămâne doar pe telefonul utilizatorului.
 - Modelele ML Kit incluse în APK măresc aplicația cu câțiva MB, în schimb scanarea
   merge offline din prima, fără descărcări prin Play services.
-- **Gemini Nano (poză frigider) nu e inclus în v1**: API-ul ML Kit GenAI e încă
-  beta și merge doar pe telefoane noi de top; riscă build-ul fără beneficiu pentru
-  majoritatea utilizatorilor. Pas viitor posibil, cu activare doar pe dispozitivele
-  care îl suportă (checkStatus) și degradare grațioasă pe restul.
+- **Gemini Nano nu e inclus**: API-ul ML Kit GenAI e încă beta și merge doar pe
+  telefoane noi de top; riscă build-ul fără beneficiu pentru majoritatea
+  utilizatorilor. Poza frigiderului folosește Image Labeling + Object Detection
+  bundled, care merg pe aproape orice telefon. Pas viitor posibil: Gemini Nano
+  cu activare doar pe dispozitivele care îl suportă (checkStatus) și degradare
+  grațioasă pe restul.
