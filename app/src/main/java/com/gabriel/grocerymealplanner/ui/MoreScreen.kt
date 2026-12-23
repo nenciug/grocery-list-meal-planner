@@ -137,6 +137,16 @@ fun MoreScreen(
 @Composable
 private fun MoreMenu(state: AppState, isPremium: Boolean, paidPremium: Boolean, trial: TrialInfo, onOpen: (MorePage) -> Unit) {
     val lang = state.settings.lang
+    val context = LocalContext.current
+    // Versiunea instalata, afisata vizibil ca sa nu se confunde APK-urile vechi cu cele noi.
+    val appVersion = remember {
+        try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+        } catch (e: Exception) {
+            "?"
+        }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
@@ -227,6 +237,13 @@ private fun MoreMenu(state: AppState, isPremium: Boolean, paidPremium: Boolean, 
             tr(lang, "Aplicația funcționează 100% offline, fără cont. Datele rămân doar pe telefonul tău.", "The app works 100% offline, without an account. Your data stays only on your phone."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tr(lang, "Versiune $appVersion", "Version $appVersion"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(24.dp))
     }
