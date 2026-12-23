@@ -254,11 +254,8 @@ private fun RecipePhotoReviewDialog(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(6.dp))
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 260.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(drafts, key = { it.id }) { draft ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (draft in drafts) {
                         Card(
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(
