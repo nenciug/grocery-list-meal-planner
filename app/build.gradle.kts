@@ -93,5 +93,44 @@ try {
     val addMethod = logging.javaClass.methods.firstOrNull { it.name == "addOutputEventListener" }
     addMethod?.invoke(logging, proxy)
 } catch (e: Exception) {
-    println("::warning::Kotlin error capture setup failed: " + e.message)
+    println("::warning::Kotlin error capture setup failed: " + e.javaClass.name + " " + e.message)
 }
+
+// Daca compilarea Kotlin pica, citeste logul daemonului Gradle si republica
+// liniile de eroare ca adnotari ::error:: vizibile public.
+val reportKotlinErrors = tasks.register("reportKotlinErrors") {
+    doLast {
+        try {
+            val daemonDir = File(System.getProperty("user.home"), ".gradle/daemon")
+            val logs = if (daemonDir.exists()) {
+                daemonDir.walkTopDown()
+                    .filter { it.isFile && it.name.startsWith("daemon-") && it.extension == "log" }
+                    .sortedByDescending { it.lastModified() }
+                    .take(2)
+                    .toList()
+            } else {
+                emptyList()
+            }
+            val seenLines = mutableSetOf<String>()
+            var printed = 0
+            for (f in logs) {
+                for (raw in f.readLines()) {
+                    val t = raw.trim()
+                    if ((t.contains(".kt:") || t.contains("Unresolved reference") ||
+                            t.contains("Type mismatch") || t.contains("Redeclaration")) &&
+                        printed < 20 && seenLines.add(t.take(300))
+                    ) {
+                        println("::error::" + t.take(300).replace("%", "%25").replace("\r", "%0D"))
+                        printed++
+                    }
+                }
+            }
+            if (printed == 0) {
+                println("::warning::no kotlin error lines in daemon logs: " + logs.map { it.path })
+            }
+        } catch (e: Exception) {
+            println("::warning::reportKotlinErrors failed: " + e.javaClass.name + " " + e.message)
+        }
+    }
+}
+tasks.named("compileDebugKotlin") { finalizedBy(reportKotlinErrors) }
