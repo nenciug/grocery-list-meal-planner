@@ -11,6 +11,9 @@ local.properties
 *.keystore
 *.jks
 keystore.properties
+# Exceptie intentionata: app/debug.keystore.b64 e cheia DEBUG de test, cu
+# parola publica, ca build-urile CI sa aiba aceeasi semnatura si sa se poata
+# instala unul peste altul. NU e cheia de release Google Play.
 
 # IDE
 .idea/

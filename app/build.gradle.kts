@@ -7,6 +7,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Semnatura DEBUG stabila, aceeasi la fiecare build CI.
+// Fara ea, fiecare runner GitHub genereaza alt debug keystore, iar Android
+// refuza instalarea noii versiuni peste cea veche (semnatura diferita) —
+// utilizatorul ramane cu UI-ul vechi desi a descarcat APK-ul nou.
+// Cheia e DOAR pentru build-uri debug de test (parola publica "android",
+// ca la debug keystore-ul standard); NU e cheia de release Google Play.
+val debugKeystoreFile = layout.buildDirectory.file("debug.keystore").get().asFile
+run {
+    val b64 = file("debug.keystore.b64").readText().replace("\\s".toRegex(), "")
+    debugKeystoreFile.parentFile.mkdirs()
+    debugKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(b64))
+}
+
 android {
     namespace = "com.gabriel.grocerymealplanner"
     compileSdk = 35
@@ -15,8 +28,18 @@ android {
         applicationId = "com.gabriel.grocerymealplanner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = debugKeystoreFile
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "PKCS12"
+        }
     }
 
     buildTypes {

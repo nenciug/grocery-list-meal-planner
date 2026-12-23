@@ -100,7 +100,10 @@ fun App(store: AppStore, billing: BillingManager) {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (!paidPremium) {
+            // Bannerul trial se arata mereu, mai putin la abonament Play platit.
+            // (Inainte era ascuns si de premiumTest, deci cu date vechi restaurate
+            // in care modul test era activ, trialul nu se mai vedea deloc.)
+            if (!billingPremium) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
@@ -115,7 +118,13 @@ fun App(store: AppStore, billing: BillingManager) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            if (trial.active) {
+                            if (state.settings.premiumTest) {
+                                tr(
+                                    state.settings.lang,
+                                    "🧪 Mod test Premium activ (dezvoltator) — trial: ${trial.daysLeft} zile rămase",
+                                    "🧪 Premium test mode on (developer) — trial: ${trial.daysLeft} days left"
+                                )
+                            } else if (trial.active) {
                                 tr(
                                     state.settings.lang,
                                     "🎁 Trial Premium: ${trial.daysLeft} ${if (trial.daysLeft == 1) "zi rămasă" else "zile rămase"} — toate funcțiile active",

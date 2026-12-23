@@ -9,8 +9,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- allowBackup=false: fara backup automat Android. Altfel, dupa
+         dezinstalare + reinstalare, sistemul poate restaura datele vechi
+         (setari, marcaje trial) peste versiunea noua. Datele raman doar pe
+         telefon; partajarea se face prin cod/QR din aplicatie. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
