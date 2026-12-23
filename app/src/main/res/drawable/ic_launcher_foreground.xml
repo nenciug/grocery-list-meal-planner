@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cos de cumparaturi stilizat, desen propriu -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- maner -->
+    <path
+        android:pathData="M38,34 C38,22 46,15 54,15 C62,15 70,22 70,34"
+        android:strokeWidth="5"
+        android:strokeColor="#FFFFFF"
+        android:fillColor="#00000000"/>
+    <!-- mere/portocale in cos -->
+    <path
+        android:pathData="M44,38 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"
+        android:fillColor="#FFB74D"/>
+    <path
+        android:pathData="M64,38 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"
+        android:fillColor="#EF5350"/>
+    <!-- corp cos -->
+    <path
+        android:pathData="M28,42 L80,42 L74,82 C73.6,85 71,87 68,87 L40,87 C37,87 34.4,85 34,82 Z"
+        android:fillColor="#FFFFFF"/>
+    <!-- dungi cos -->
+    <path
+        android:pathData="M42,50 L44,79 M54,50 L54,79 M66,50 L64,79"
+        android:strokeWidth="4"
+        android:strokeColor="#2E7D32"
+        android:fillColor="#00000000"/>
+</vector>

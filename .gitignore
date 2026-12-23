@@ -1,0 +1,17 @@
+# Build outputs
+.gradle/
+build/
+app/build/
+out/
+
+# Local config (never upload: may contain local paths / keys)
+local.properties
+
+# Signing keys — NEVER commit. Losing/leaking the keystore compromises the app.
+*.keystore
+*.jks
+keystore.properties
+
+# IDE
+.idea/
+*.iml

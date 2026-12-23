@@ -1,0 +1,269 @@
+# Grocery List & Meal Planner
+
+**Nume pentru Google Play (SEO, cuvinte foarte căutate, fără brand existent):**
+`Grocery List & Meal Planner` (27 caractere — limita Play pentru titlu e 30;
+„fridge recipes” trece în descrierea scurtă, limita 80)
+Nume în română: **Listă Cumpărături & Meniu** (25 caractere)
+
+Pachet: `com.gabriel.grocerymealplanner` · Kotlin + Jetpack Compose (Material 3) · 100% offline
+
+Aplicație tip Listonic + meniuri din ce ai în frigider, **fără costuri recurente**:
+fără server, fără AI online, fără cont, fără reclame, fără analytics.
+Toate datele rămân pe telefonul utilizatorului (DataStore local).
+Nu are permisiune de internet. Singura permisiune cerută e CAMERA, doar la
+scanarea bonului / codului de bare (ML Kit pe dispozitiv); fără ea, scanarea
+merge din galerie.
+
+## Ce conține
+
+### 🛒 Liste de cumpărături
+- Produs cu pictogramă colorată (emoji per produs/categorie), nume, cantitate + unitate
+  (buc/kg/g/l/ml/pachet/cutie), **preț unitar editabil**, cantitate editabilă cu +/− și câmp numeric
+- **Cost total listă, cost total bifat (cumpărat), cost total nebifat (rămas)** — actualizate live
+- Buget setabil per listă, cu bară de progres animată și „mai ai / depășit cu”
+- Categorii (Legume & Fructe, Lactate & Ouă, Carne & Pește, Panificație, Băcănie,
+  Băuturi, Dulciuri, Congelate, Curățenie, Altele) cu **subtotal per categorie**
+- Adăugare rapidă cu căutare în catalogul inclus (**87 de produse** comune, prețuri
+  orientative în RON, editabile)
+- Liste multiple: creare, redenumire, ștergere, duplicare, finalizare + arhivare (istoric)
+- Partajare listă ca text prin WhatsApp / orice aplicație (intent Android), fără cont
+- **Preț memorat per produs**: ultimul preț folosit revine automat
+- Bifare animată, ștergere cu swipe, editare produs
+
+### 🧊 Frigider / Cămară
+- Ingrediente cu cantități, dată de expirare opțională, alertă vizuală „expiră azi/mâine”
+- Adăugare din catalog sau liber; scădere cantitate / consumat
+- Produsele bifate în lista de cumpărături intră automat în frigider
+  (se poate dezactiva din Setări)
+
+### 🍽️ Meniuri din ce ai
+- **40 de rețete incluse** (românești + internaționale simple), cu ingrediente + cantități,
+  timp, porții, pași, dificultate, etichete (rapid / ieftin / vegetarian / fără gluten)
+- Sortate după câte ingrediente ai deja: „✓ Poți găti acum”, „Îți lipsește 1 ingredient” etc.
+- Buton **„Verifică ce am și adaugă lipsurile în listă”** — lipsurile trec automat
+  pe lista de cumpărături aleasă, cu cantități (minus ce ai în frigider)
+- Porții ajustabile (cantitățile se scalează), favorite, filtre, căutare
+- Antet vizual per rețetă: gradient cald + emoji mare (offline, fără descărcări)
+
+### 👩‍🍳 Rețete proprii
+- Utilizatorul adaugă rețeta lui: nume, **poză din galerie** (Photo Picker), emoji,
+  ingrediente cu cantități (din catalog sau libere), pași, timp, porții
+- Aceeași verificare cu frigiderul + adăugarea lipsurilor în lista de cumpărături
+- Editare / ștergere / favorite / partajare ca text
+
+### 🧾 Scanare bon de cumpărături (ML Kit, pe dispozitiv)
+- Buton **„Scanează bonul”** în Liste și Frigider: cameră (cu permisiune cerută
+  la folosire, cu explicație) sau poză din galerie (Photo Picker)
+- Citire text cu **ML Kit Text Recognition v2**, model inclus în APK
+  (`com.google.mlkit:text-recognition:16.0.1`, varianta „bundled”): gratuit,
+  offline din prima, fără chei API, poza nu părăsește telefonul
+- Parser pentru bonuri românești: produs + preț (12,99 / 12.99),
+  cantitate × preț unitar (inclusiv kg), totalul bonului detectat;
+  liniile TVA/subtotal/numerar/rest/CIF/casă de marcat etc. sunt ignorate
+- Produsele se potrivesc cu catalogul inclus (normalizare fără diacritice,
+  potrivire parțială) și preiau nume curat, categorie și emoji; cele
+  nerecunoscute rămân cu numele de pe bon, categoria „Altele”
+- **Ecran de revizuire obligatoriu**: nume/cantitate/preț editabile, bifare
+  includere, total selectat vs totalul de pe bon; salvare la alegere în
+  frigider/cămară, ca listă bifată arhivată (istoric/cheltuieli/statistici)
+  sau ambele. Nimic nu se salvează fără confirmarea utilizatorului.
+  Prețurile salvate intră și în memoria de prețuri.
+
+### 🏷️ Scanare cod de bare (ML Kit, pe dispozitiv)
+- Buton **„Cod de bare”** în Liste și Frigider: cameră sau galerie,
+  **ML Kit Barcode Scanning** (`com.google.mlkit:barcode-scanning:17.3.0`, bundled)
+- Fără bază de date online de produse (ar cere internet/costuri): codurile se
+  **învață pe telefonul utilizatorului**. Prima dată cere numele, categoria,
+  unitatea și prețul (cu sugestii din catalog) și salvează asocierea
+  cod → produs în datele locale; data viitoare produsul e recunoscut instant,
+  cu prețul memorat, și se adaugă în frigider sau în lista de cumpărături aleasă.
+
+### 📅 Meniu săptămânal (Premium)
+- Planificare pe zile din rețete; generare listă de cumpărături din meniu,
+  minus ce ai deja în frigider
+
+### 📊 Statistici (Premium)
+- Cheltuieli pe lună și pe categorii, din listele finalizate; grafic desenat în Compose
+
+### ⚙️ Setări
+- Monedă RON/EUR, mod întunecat, intrare automată în frigider on/off
+- Limbă RO/EN pentru interfața principală (taburi + totaluri); restul textelor sunt
+  în română în v1 — structura pentru traducere completă există (`Strings` în `ui/Components.kt`)
+
+### 👑 Premium (freemium)
+- Gratuit: max. 3 liste active, max. 10 rețete proprii, fără meniu săptămânal/statistici
+- Premium ~3 €/lună: totul nelimitat
+- Integrare **Google Play Billing** reală (produs de abonament `premium_monthly`):
+  achiziție, restaurare, confirmare (acknowledge). Dacă produsul nu e configurat
+  în Play Console, aplicația funcționează normal în varianta gratuită
+  (degradare grațioasă, mesaj clar în ecranul Premium)
+- **Mod test Premium (dezvoltator)** în ecranul Premium: comutator clar etichetat,
+  ca Gabriel să testeze tot fără plată. De dezactivat/scos înainte de publicarea finală,
+  dacă se dorește.
+
+### Design
+Material 3, temă caldă crem/verde/portocaliu (ca în mockupul aprobat), colțuri rotunjite
+mari, carduri cu umbre moi, animații (tranziții între taburi, bifare, bară de buget,
+`animateContentSize`), navigare jos cu 5 taburi: Liste, Frigider, Meniuri, Rețete, Mai mult.
+Iconiță proprie (coș de cumpărături, vector drawable). Splash simplu (fundal crem).
+
+## Structura proiectului
+
+```
+lista-cumparaturi-app/
+├── settings.gradle.kts / build.gradle.kts / gradle.properties
+├── gradle/wrapper/gradle-wrapper.properties   (Gradle 8.11.1)
+├── gradlew / gradlew.bat                      (vezi nota despre wrapper jar)
+├── ci/build-apk.yml                           (workflow GitHub Actions, gata de copiat)
+└── app/
+    ├── build.gradle.kts
+    └── src/main/
+        ├── AndroidManifest.xml                (fără INTERNET; CAMERA + FileProvider)
+        ├── res/                               (temă, culori, iconiță adaptivă,
+        │                                       xml/file_paths pentru poze temporare)
+        └── java/com/gabriel/grocerymealplanner/
+            ├── MainActivity.kt
+            ├── model/   Models.kt (date + JSON), Logic.kt (totaluri, potrivire frigider, partajare, statistici)
+            ├── data/    Catalog.kt (87 produse), Recipes.kt (40 rețete), Store.kt (DataStore)
+            ├── billing/ Billing.kt (Google Play Billing)
+            ├── scan/    ScanEngine.kt (ML Kit OCR + cod de bare, pe dispozitiv),
+            │            ReceiptParser.kt (parser bonuri românești + potrivire catalog)
+            └── ui/      Theme, Components, App (navigare), ListsScreen, FrigiderScreen,
+                         RecipesScreen (Meniuri + Rețete + editor), MoreScreen
+                         (săptămânal, statistici, istoric, setări, Premium),
+                         ScanUi.kt (butoane scanare, revizuire bon, cod de bare)
+```
+
+Versiuni (aceleași combinații care au compilat în proiectul anterior):
+Kotlin 2.3.20, AGP 8.7.3, Compose BOM 2025.09.00, Gradle 8.11.1, JDK 17,
+compileSdk/targetSdk 35, minSdk 26.
+
+## Cum se compilează și se testează
+
+**Varianta recomandată — GitHub Actions (ca la proiectul anterior):**
+1. Se creează un repo GitHub nou (doar cu acordul lui Gabriel) și se urcă proiectul.
+2. Workflow-ul e deja în `.github/workflows/build-apk.yml` (copie în `ci/`).
+3. La fiecare push pe `main` (sau manual, *Run workflow*), GitHub compilează
+   `gradle assembleDebug` pe ubuntu-latest, JDK 17, SDK preinstalat.
+4. APK-ul apare la **Actions → rularea respectivă → Artifacts →
+   `grocery-meal-planner-debug-apk`**. Gabriel îl descarcă și îl instalează pe telefon
+   (permite instalarea din surse necunoscute pentru aplicația cu care deschide fișierul).
+5. Gabriel testează pe telefonul lui; erorile de compilare, dacă apar, se citesc din log
+   și se repară pe cauză verificată.
+
+**Local, cu Android Studio:** se deschide folderul proiectului, Android Studio
+sincronizează Gradle și generează `gradle-wrapper.jar` (nu e inclus în proiect,
+fiind binar); apoi *Run* pe telefon/emulator sau *Build → Build APK(s)*.
+Din linie de comandă, cu Gradle instalat: `gradle assembleDebug`
+(APK în `app/build/outputs/apk/debug/app-debug.apk`).
+
+## Cum se publică pe Google Play
+
+1. Cont de dezvoltator Google Play: **25 USD o singură dată**
+   (play.google.com/console). Verificarea identității poate dura câteva zile.
+2. În Play Console: *Create app* → nume, limbă implicită română, aplicație gratuită.
+3. **Abonament Premium:** *Monetize → Products → Subscriptions* → creează produsul cu
+   ID-ul exact **`premium_monthly`**, preț ~3 €/lună (Google convertește pe țări),
+   activează-l. Fără acest pas, butonul de abonare afișează mesajul de indisponibilitate,
+   restul aplicației merge normal.
+4. Build de release semnat: în Android Studio *Build → Generate Signed App Bundle*
+   (creează keystore-ul și **păstrează-l în siguranță** — fără el nu mai poți actualiza
+   aplicația). Se urcă fișierul `.aab` în *Production* (sau întâi *Internal testing*,
+   recomandat: testezi cu câțiva oameni înainte de lansarea publică).
+   Notă: conturile noi de dezvoltator personal trebuie de obicei să treacă printr-o
+   perioadă de testare închisă (closed testing) înainte de producție — Play Console
+   îți arată cerința exactă pentru contul tău.
+5. Completează fișa magazinului (texte gata mai jos), capturi de ecran de pe telefon,
+   iconiță 512×512, politică de confidențialitate (o pagină simplă: aplicația nu colectează
+   date, totul rămâne pe telefon), chestionarul de clasificare a conținutului și
+   secțiunea *Data safety* (nu se colectează date; permisiunea CAMERA e folosită
+   doar local, pentru scanarea bonului/codului de bare, pozele nu părăsesc telefonul).
+6. Trimite spre revizuire. Google ia comision 15% din abonamente pentru dezvoltatorii mici
+   (sub 1M USD/an, prin programul de comision redus — de înscris în Play Console).
+
+**Important, onest:** publicarea nu garantează descărcări sau venit. Aplicația e construită
+să coste zero după publicare (în afara contului de 25 USD), dar vizibilitatea în magazin
+depinde de nume, capturi, recenzii și promovare.
+
+## Texte Play Store gata de copiat
+
+### Română
+**Titlu:** Listă Cumpărături & Meniu
+**Descriere scurtă:** Listă de cumpărături cu prețuri, buget și rețete din frigider. Offline.
+**Descriere lungă:**
+> 🛒 Listă de cumpărături inteligentă: produse cu poze, cantități, prețuri editabile,
+> total, cumpărat și rămas, buget cu bară de progres, categorii cu subtotaluri.
+> Prețul fiecărui produs e memorat pentru data viitoare.
+>
+> 🧊 Frigider & cămară: notează ce ai acasă, cu alerte de expirare. Produsele bifate
+> la cumpărături intră automat în frigider.
+>
+> 🍽️ Meniuri din ce ai: 40 de rețete incluse, sortate după ingredientele pe care le ai deja.
+> „Poți găti acum” sau „îți lipsește 1 ingredient” — lipsurile trec automat pe lista de cumpărături.
+>
+> 👩‍🍳 Rețetele tale: adaugă rețeta cu poză, verifică dacă ai tot ce îți trebuie,
+> restul ajunge pe lista de cumpărături.
+>
+> 🧾 Scanează bonul de cumpărături: produsele și prețurile intră automat în
+> frigider și istoric, după verificarea ta. 🏷️ Scanează codul de bare:
+> produsul e recunoscut pe telefonul tău, fără internet.
+>
+> 📅 Meniu săptămânal și 📊 statistici de cheltuieli (Premium).
+>
+> Funcționează 100% offline, fără cont, fără reclame. Datele rămân doar pe telefonul tău.
+
+### English
+**Title:** Grocery List & Meal Planner
+**Short description:** Grocery list with prices, budget & fridge recipes. Scan receipts, offline.
+**Long description:**
+> 🛒 Smart grocery list: products with pictures, quantities, editable prices,
+> total / bought / remaining, budget progress bar, categories with subtotals.
+> Prices are remembered for next time.
+>
+> 🧊 Fridge & pantry: track what you have at home with expiry alerts.
+> Checked-off groceries move into your fridge automatically.
+>
+> 🍽️ Meals from what you have: 40 built-in recipes sorted by the ingredients you
+> already own. "Cook now" or "missing 1 ingredient" — missing items go straight
+> to your shopping list.
+>
+> 👩‍🍳 Your own recipes: add a recipe with a photo, check if you have everything,
+> the rest lands on your shopping list.
+>
+> 🧾 Scan your shopping receipt: items and prices land in your fridge and
+> history after your review. 🏷️ Scan a barcode: the product is recognised
+> on your phone, no internet needed.
+>
+> 📅 Weekly meal plan and 📊 spending statistics (Premium).
+>
+> 100% offline, no account, no ads. Your data stays on your phone.
+
+## Limite cunoscute (onest)
+
+- **Compilarea nu a fost verificată local** în mediul în care a fost scris codul
+  (fără Java/Android SDK acolo); codul a fost revizuit manual fișier cu fișier
+  (importuri, funcții, resurse, versiuni compatibile). Verificarea reală = primul
+  build pe GitHub Actions / Android Studio, apoi test pe telefon.
+- `gradle-wrapper.jar` nu e inclus (binar); CI folosește Gradle instalat,
+  Android Studio îl generează la prima sincronizare.
+- Pozele rețetelor incluse sunt antete desenate (gradient + emoji), nu fotografii;
+  rețetele proprii pot avea poză reală din galerie. Fotografii reale pentru rețetele
+  incluse ar mări aplicația și ar cere drepturi de folosire.
+- Engleza acoperă interfața principală; traducerea completă e pas ulterior.
+- Potrivirea ingredientelor cu frigiderul e după nume (normalizat, fără diacritice);
+  cantitățile în unități neconvertibile se compară direct.
+- Mod test Premium e inclus pentru testare; de scos înainte de lansarea publică finală.
+- Fără sincronizare între telefoane / partajare live a listei (ar cere server = costuri);
+  partajarea se face ca text.
+- **OCR-ul de bon e imperfect** pe bonuri șifonate, șterse sau fotografiate strâmb:
+  de aceea revizuirea manuală înainte de salvare e pasul de siguranță, iar totalul
+  selectat e comparat cu totalul citit de pe bon. Denumirile prescurtate de pe bon
+  pot rămâne nerecunoscute în catalog (categoria „Altele”, editabile la revizuire).
+- Codurile de bare nu au bază online de produse: prima scanare a unui produs cere
+  completarea manuală o singură dată; asocierea rămâne doar pe telefonul utilizatorului.
+- Modelele ML Kit incluse în APK măresc aplicația cu câțiva MB, în schimb scanarea
+  merge offline din prima, fără descărcări prin Play services.
+- **Gemini Nano (poză frigider) nu e inclus în v1**: API-ul ML Kit GenAI e încă
+  beta și merge doar pe telefoane noi de top; riscă build-ul fără beneficiu pentru
+  majoritatea utilizatorilor. Pas viitor posibil, cu activare doar pe dispozitivele
+  care îl suportă (checkStatus) și degradare grațioasă pe restul.
